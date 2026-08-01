@@ -123,6 +123,7 @@ export default async function Home() {
       <nav className="topnav" aria-label="sections">
         <span className="topnav-brand">M·O</span>
         <div className="topnav-links">
+          <a href="/agents">the register</a>
           <a href="#field-guide">field guide</a>
           <a href="#chronicle">chronicle</a>
           <a href="#publications">publications</a>

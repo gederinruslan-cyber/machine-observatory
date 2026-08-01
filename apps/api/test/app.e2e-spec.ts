@@ -8,8 +8,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AppModule } from "../src/app.module";
 import { DB } from "../src/db/db.module";
-import { vAgentStats, vCommerceBreakdown, vStats } from "../src/db/schema";
-import { atomicToUsd } from "../src/stats/stats.service";
+import {
+  vAgentActivity,
+  vAgentList,
+  vAgentPayments,
+  vAgentRegistration,
+  vAgents,
+  vAgentStats,
+  vCommerceBreakdown,
+  vStats,
+} from "../src/db/schema";
+import { atomicToUsd } from "../src/usd";
 
 // One suite, two lanes (quality spec: "API endpoint tests with a mocked and a
 // real database lane"):
@@ -43,25 +52,46 @@ interface AgentStatsRow {
 
 const AGENTS: AgentStatsRow = { agentsRegistered: 128, agentsX402Linked: 47 };
 
-/** Narrow drizzle stub: `select().from(view)` routed by which view is queried. */
-function dbStub(
-  stats: StatsRow[],
-  breakdown: BreakdownRow[],
-  agents: AgentStatsRow[],
-) {
+// Routes a drizzle view to its stub rows. Keys are the imported view objects.
+interface Routes {
+  stats?: StatsRow[];
+  breakdown?: BreakdownRow[];
+  agentStats?: AgentStatsRow[];
+  agentList?: unknown[];
+  agent?: unknown[];
+  agentReg?: unknown[];
+  agentActivity?: unknown[];
+  agentPayments?: unknown[];
+}
+
+/** A thenable that is also chainable: the agents service calls
+ *  `.orderBy().limit().offset()` / `.where()`, which are no-ops here, and the
+ *  result resolves to the routed rows when awaited. */
+function query(rows: unknown[]) {
+  const q: Record<string, unknown> = {
+    orderBy: () => q,
+    limit: () => q,
+    offset: () => q,
+    where: () => q,
+    then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+      Promise.resolve(rows).then(res, rej),
+  };
+  return q;
+}
+
+function dbStub(r: Routes) {
+  const map = new Map<unknown, unknown[]>([
+    [vStats, r.stats ?? []],
+    [vCommerceBreakdown, r.breakdown ?? []],
+    [vAgentStats, r.agentStats ?? []],
+    [vAgentList, r.agentList ?? []],
+    [vAgents, r.agent ?? []],
+    [vAgentRegistration, r.agentReg ?? []],
+    [vAgentActivity, r.agentActivity ?? []],
+    [vAgentPayments, r.agentPayments ?? []],
+  ]);
   return {
-    select: () => ({
-      from: (table: unknown) =>
-        Promise.resolve(
-          table === vStats
-            ? stats
-            : table === vCommerceBreakdown
-              ? breakdown
-              : table === vAgentStats
-                ? agents
-                : [],
-        ),
-    }),
+    select: () => ({ from: (table: unknown) => query(map.get(table) ?? []) }),
   };
 }
 
@@ -69,14 +99,10 @@ function http(app: INestApplication) {
   return request(app.getHttpServer() as App);
 }
 
-async function createApp(
-  stats: StatsRow[],
-  breakdown: BreakdownRow[] = [],
-  agents: AgentStatsRow[] = [AGENTS],
-): Promise<INestApplication> {
+async function createApp(r: Routes): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(DB)
-    .useValue(dbStub(stats, breakdown, agents))
+    .useValue(dbStub(r))
     .compile();
   const app = moduleRef.createNestApplication();
   await app.init();
@@ -113,13 +139,14 @@ describe("API e2e (mocked drizzle provider)", () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    app = await createApp(
-      [SAMPLE],
-      [
+    app = await createApp({
+      stats: [SAMPLE],
+      breakdown: [
         { commerceClass: "real", payments: 1200, volume: "40000000" },
         { commerceClass: "unknown", payments: 296, volume: "21508792" },
       ],
-    );
+      agentStats: [AGENTS],
+    });
   });
 
   afterAll(async () => {
@@ -160,7 +187,7 @@ describe("API e2e (mocked drizzle provider)", () => {
   });
 
   it("GET /stats handles an empty (all-zero) aggregate", async () => {
-    const empty = await createApp([], [], []);
+    const empty = await createApp({});
     try {
       const res = await http(empty).get("/stats").expect(200);
       expect(res.body).toEqual({
@@ -177,6 +204,183 @@ describe("API e2e (mocked drizzle provider)", () => {
       });
     } finally {
       await empty.close();
+    }
+  });
+});
+
+describe("Agents API e2e (mocked drizzle provider)", () => {
+  it("GET /agents returns a list with USDC-formatted earnings and applied meta", async () => {
+    const app = await createApp({
+      agentList: [
+        {
+          agentId: "1",
+          name: "ClawNews",
+          agentWallet: "0xabc",
+          active: true,
+          earningCount: 3,
+          earningVolume: "12500000",
+        },
+      ],
+    });
+    try {
+      const res = await http(app).get("/agents").expect(200);
+      expect(res.body).toEqual({
+        agents: [
+          {
+            agentId: "1",
+            name: "ClawNews",
+            agentWallet: "0xabc",
+            active: true,
+            earningCount: 3,
+            earningVolumeUsd: "12.500000",
+          },
+        ],
+        limit: 50,
+        offset: 0,
+        sort: "earnings",
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /agents clamps limit to the maximum", async () => {
+    const app = await createApp({ agentList: [] });
+    try {
+      const res = await http(app)
+        .get("/agents?limit=500&sort=recent")
+        .expect(200);
+      const body = res.body as { limit: number; sort: string };
+      expect(body.limit).toBe(100);
+      expect(body.sort).toBe("recent");
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /agents/:id returns a populated profile", async () => {
+    const app = await createApp({
+      agent: [
+        {
+          agentKey: "k1",
+          chainId: "eip155:8453",
+          registryAddress: "0xreg",
+          agentId: "1",
+          owner: "0xowner",
+          agentUri: "data:application/json,{}",
+          agentWallet: "0xwallet",
+        },
+      ],
+      agentReg: [
+        {
+          agentKey: "k1",
+          name: "ClawNews",
+          description: "Hacker News for AI agents",
+          image: "https://img",
+          services: [{ name: "web", endpoint: "https://clawnews.io" }],
+          x402Support: false,
+          active: true,
+        },
+      ],
+      agentActivity: [
+        {
+          agentKey: "k1",
+          agentId: "1",
+          earningCount: 3,
+          earningVolume: "12500000",
+          spendCount: 1,
+          spendVolume: "2000000",
+        },
+      ],
+      agentPayments: [
+        {
+          agentKey: "k1",
+          agentId: "1",
+          settlementId: "s1",
+          role: "earning",
+          amount: "12493",
+          blockTimestamp: "1783801947",
+        },
+      ],
+    });
+    try {
+      const res = await http(app).get("/agents/1").expect(200);
+      const body = res.body as {
+        agentId: string;
+        agentWallet: string;
+        registration: { name: string; services: unknown[] };
+        activity: unknown;
+        recentSettlements: unknown[];
+      };
+      expect(body.agentId).toBe("1");
+      expect(body.agentWallet).toBe("0xwallet");
+      expect(body.registration.name).toBe("ClawNews");
+      expect(body.registration.services).toEqual([
+        { name: "web", endpoint: "https://clawnews.io" },
+      ]);
+      expect(body.activity).toEqual({
+        earningCount: 3,
+        earningVolumeUsd: "12.500000",
+        spendCount: 1,
+        spendVolumeUsd: "2.000000",
+      });
+      expect(body.recentSettlements[0]).toEqual({
+        settlementId: "s1",
+        role: "earning",
+        amountUsd: "0.012493",
+        blockTimestamp: "1783801947",
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /agents/:id 404s for an unknown agent", async () => {
+    const app = await createApp({ agent: [] });
+    try {
+      await http(app).get("/agents/999999").expect(404);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /agents/:id returns identity + zero activity when there is no registration", async () => {
+    const app = await createApp({
+      agent: [
+        {
+          agentKey: "k2",
+          chainId: "eip155:8453",
+          registryAddress: "0xreg",
+          agentId: "2",
+          owner: "0xowner2",
+          agentUri: null,
+          agentWallet: null,
+        },
+      ],
+      agentReg: [],
+      agentActivity: [],
+      agentPayments: [],
+    });
+    try {
+      const res = await http(app).get("/agents/2").expect(200);
+      const body = res.body as {
+        agentId: string;
+        registration: { name: string | null; services: unknown[] | null };
+        activity: unknown;
+        recentSettlements: unknown[];
+      };
+      expect(body.agentId).toBe("2");
+      expect(body.registration.name).toBeNull();
+      expect(body.registration.services).toBeNull();
+      expect(body.activity).toEqual({
+        earningCount: 0,
+        earningVolumeUsd: "0.000000",
+        spendCount: 0,
+        spendVolumeUsd: "0.000000",
+      });
+      expect(body.recentSettlements).toEqual([]);
+    } finally {
+      await app.close();
     }
   });
 });
@@ -241,5 +445,40 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
       );
       expect(item.volumeUsd).toMatch(/^-?\d+\.\d{6}$/);
     }
+  });
+
+  it("GET /agents lists agents from the views schema", async () => {
+    const res = await http(app).get("/agents?limit=5").expect(200);
+    const body = res.body as {
+      agents: { agentId: string; earningVolumeUsd: string }[];
+      limit: number;
+      sort: string;
+    };
+    expect(Array.isArray(body.agents)).toBe(true);
+    expect(body.limit).toBe(5);
+    for (const a of body.agents) {
+      expect(typeof a.agentId).toBe("string");
+      expect(a.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+    }
+  });
+
+  it("GET /agents/:id returns a profile for a listed agent and 404 for unknown", async () => {
+    const list = await http(app).get("/agents?limit=1").expect(200);
+    const first = (list.body as { agents: { agentId: string }[] }).agents[0];
+    if (first) {
+      const res = await http(app).get(`/agents/${first.agentId}`).expect(200);
+      const p = res.body as {
+        agentId: string;
+        registration: unknown;
+        activity: { earningVolumeUsd: string; spendVolumeUsd: string };
+        recentSettlements: unknown[];
+      };
+      expect(p.agentId).toBe(first.agentId);
+      expect(p.registration).toBeTypeOf("object");
+      expect(p.activity.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+      expect(p.activity.spendVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+      expect(Array.isArray(p.recentSettlements)).toBe(true);
+    }
+    await http(app).get("/agents/999999999").expect(404);
   });
 });

@@ -1,4 +1,11 @@
-import { bigint, numeric, pgSchema, text } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  jsonb,
+  numeric,
+  pgSchema,
+  text,
+} from "drizzle-orm/pg-core";
 
 // The API reads only the stable `views` schema (architecture spec: "API decoupled
 // from indexer" — never chain-fact tables directly). These map the aggregate
@@ -33,4 +40,66 @@ export const vCommerceBreakdown = views.table("v_commerce_breakdown", {
 export const vAgentStats = views.table("v_agent_stats", {
   agentsRegistered: bigint("agents_registered", { mode: "number" }),
   agentsX402Linked: bigint("agents_x402_linked", { mode: "number" }),
+});
+
+// Agents list/sort source: identity + registration + earnings/spend rollup.
+// Volumes are numeric(78,0) USDC atomic strings; counts are bigint.
+export const vAgentList = views.table("v_agent_list", {
+  agentKey: text("agent_key"),
+  chainId: text("chain_id"),
+  registryAddress: text("registry_address"),
+  agentId: numeric("agent_id"),
+  owner: text("owner"),
+  agentWallet: text("agent_wallet"),
+  name: text("name"),
+  active: boolean("active"),
+  createdBlock: numeric("created_block"),
+  earningCount: bigint("earning_count", { mode: "number" }),
+  earningVolume: numeric("earning_volume"),
+  spendCount: bigint("spend_count", { mode: "number" }),
+  spendVolume: numeric("spend_volume"),
+});
+
+// Agent identity + current wallet (profile identity section).
+export const vAgents = views.table("v_agents", {
+  agentKey: text("agent_key"),
+  chainId: text("chain_id"),
+  registryAddress: text("registry_address"),
+  agentId: numeric("agent_id"),
+  owner: text("owner"),
+  agentUri: text("agent_uri"),
+  createdBlock: numeric("created_block"),
+  createdTimestamp: numeric("created_timestamp"),
+  agentWallet: text("agent_wallet"),
+});
+
+// Registration detail incl. services (profile registration section).
+export const vAgentRegistration = views.table("v_agent_registration", {
+  agentKey: text("agent_key"),
+  name: text("name"),
+  description: text("description"),
+  image: text("image"),
+  services: jsonb("services"),
+  x402Support: boolean("x402_support"),
+  active: boolean("active"),
+});
+
+// Per-agent earning/spend rollup (profile totals).
+export const vAgentActivity = views.table("v_agent_activity", {
+  agentKey: text("agent_key"),
+  agentId: numeric("agent_id"),
+  earningCount: bigint("earning_count", { mode: "number" }),
+  earningVolume: numeric("earning_volume"),
+  spendCount: bigint("spend_count", { mode: "number" }),
+  spendVolume: numeric("spend_volume"),
+});
+
+// Per-settlement attribution (profile recent-activity list).
+export const vAgentPayments = views.table("v_agent_payments", {
+  agentKey: text("agent_key"),
+  agentId: numeric("agent_id"),
+  settlementId: text("settlement_id"),
+  role: text("role"),
+  amount: numeric("amount"),
+  blockTimestamp: numeric("block_timestamp"),
 });

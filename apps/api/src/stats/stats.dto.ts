@@ -1,8 +1,13 @@
 import { ApiProperty } from "@nestjs/swagger";
 
-export class StatsDto {
-  @ApiProperty({ description: "Total indexed settlements", example: 1514 })
-  settlements!: number;
+// Raw superset diagnostics — kept available but visually/verbally distinct from
+// the classified x402 figures (proposal: credibility rule).
+export class StatsDiagnosticsDto {
+  @ApiProperty({
+    description: "Total indexed settlements (raw superset)",
+    example: 1514,
+  })
+  indexedSettlements!: number;
 
   @ApiProperty({
     description: "Percent of settlements decoded from calldata",
@@ -10,9 +15,65 @@ export class StatsDto {
   })
   decodedPct!: number;
 
-  @ApiProperty({
-    description: "Distinct transaction senders (facilitator candidates)",
-    example: 36,
-  })
+  @ApiProperty({ description: "Distinct transaction senders", example: 36 })
   uniqueSenders!: number;
+}
+
+export class StatsDto {
+  @ApiProperty({
+    description: "Settlements classified x402 (facilitator-sent)",
+    example: 1496,
+  })
+  x402Payments!: number;
+
+  @ApiProperty({
+    description: "x402 volume in USDC (decimal string)",
+    example: "61.508792",
+  })
+  x402VolumeUsd!: string;
+
+  @ApiProperty({ description: "Distinct x402 buyers", example: 60 })
+  uniqueBuyers!: number;
+
+  @ApiProperty({ description: "Distinct x402 sellers", example: 34 })
+  uniqueSellers!: number;
+
+  @ApiProperty({
+    description: "Distinct facilitators settling x402",
+    example: 6,
+  })
+  uniqueFacilitators!: number;
+
+  @ApiProperty({
+    description: "x402 payments classified as real commerce",
+    example: 1200,
+  })
+  realCommercePayments!: number;
+
+  @ApiProperty({
+    description: "Real-commerce volume in USDC (decimal string)",
+    example: "40.123456",
+  })
+  realCommerceVolumeUsd!: string;
+
+  @ApiProperty({ type: StatsDiagnosticsDto })
+  diagnostics!: StatsDiagnosticsDto;
+}
+
+export class CommerceBreakdownItemDto {
+  @ApiProperty({
+    description: "Commerce class",
+    example: "real",
+    enum: ["real", "speculation", "wash", "unknown"],
+  })
+  commerceClass!: string;
+
+  @ApiProperty({ description: "x402 payments in this class", example: 1200 })
+  payments!: number;
+
+  @ApiProperty({
+    description: "Volume in USDC (decimal string)",
+    example: "40.123456",
+  })
+  volumeUsd!: string;
 }

@@ -14,6 +14,11 @@ Mainnets (Ethereum, Base, BSC, Arbitrum, Optimism, Polygon, + ~18 more):
 Testnets: Identity `0x8004A818BFB912233c491871b3d84c89A494BD9e`, Reputation
 `0x8004B663056A597Dffe9eCcC1965A193B7388713`, Validation same as mainnet.
 
+Base deployment block of the IdentityRegistry: **41663783** (~2026-02-03), derived by
+`eth_getCode` binary search on Base (verified 2026-08-01): no code at 41663782, code present
+at 41663783. This is the indexer `startBlock` for the identity registry — scanning from here
+misses no `Registered` event and avoids scanning pre-deployment history.
+
 All three are UUPS-upgradeable ERC-1967 proxies (owner-upgradeable, NOT immutable) —
 subscribe to `Upgraded(address)` and version ABI handling. Verified live: Validation has a
 real implementation on Ethereum mainnet ONLY; on Base/BSC the proxy still points to the

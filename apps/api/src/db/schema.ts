@@ -28,3 +28,9 @@ export const vCommerceBreakdown = views.table("v_commerce_breakdown", {
   payments: bigint("payments", { mode: "number" }),
   volume: numeric("volume"),
 });
+
+// ERC-8004 agent counts: registered agents and agents linked to x402 activity.
+export const vAgentStats = views.table("v_agent_stats", {
+  agentsRegistered: bigint("agents_registered", { mode: "number" }),
+  agentsX402Linked: bigint("agents_x402_linked", { mode: "number" }),
+});

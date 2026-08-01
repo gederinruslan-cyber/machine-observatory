@@ -56,6 +56,12 @@ export class StatsDto {
   })
   realCommerceVolumeUsd!: string;
 
+  @ApiProperty({ description: "Registered ERC-8004 agents", example: 128 })
+  agentsRegistered!: number;
+
+  @ApiProperty({ description: "Agents linked to x402 activity", example: 47 })
+  agentsX402Linked!: number;
+
   @ApiProperty({ type: StatsDiagnosticsDto })
   diagnostics!: StatsDiagnosticsDto;
 }

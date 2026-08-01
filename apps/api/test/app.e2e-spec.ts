@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AppModule } from "../src/app.module";
 import { DB } from "../src/db/db.module";
-import { vCommerceBreakdown, vStats } from "../src/db/schema";
+import { vAgentStats, vCommerceBreakdown, vStats } from "../src/db/schema";
 import { atomicToUsd } from "../src/stats/stats.service";
 
 // One suite, two lanes (quality spec: "API endpoint tests with a mocked and a
@@ -36,9 +36,19 @@ interface BreakdownRow {
   payments: number;
   volume: string;
 }
+interface AgentStatsRow {
+  agentsRegistered: number;
+  agentsX402Linked: number;
+}
+
+const AGENTS: AgentStatsRow = { agentsRegistered: 128, agentsX402Linked: 47 };
 
 /** Narrow drizzle stub: `select().from(view)` routed by which view is queried. */
-function dbStub(stats: StatsRow[], breakdown: BreakdownRow[]) {
+function dbStub(
+  stats: StatsRow[],
+  breakdown: BreakdownRow[],
+  agents: AgentStatsRow[],
+) {
   return {
     select: () => ({
       from: (table: unknown) =>
@@ -47,7 +57,9 @@ function dbStub(stats: StatsRow[], breakdown: BreakdownRow[]) {
             ? stats
             : table === vCommerceBreakdown
               ? breakdown
-              : [],
+              : table === vAgentStats
+                ? agents
+                : [],
         ),
     }),
   };
@@ -60,10 +72,11 @@ function http(app: INestApplication) {
 async function createApp(
   stats: StatsRow[],
   breakdown: BreakdownRow[] = [],
+  agents: AgentStatsRow[] = [AGENTS],
 ): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(DB)
-    .useValue(dbStub(stats, breakdown))
+    .useValue(dbStub(stats, breakdown, agents))
     .compile();
   const app = moduleRef.createNestApplication();
   await app.init();
@@ -128,6 +141,8 @@ describe("API e2e (mocked drizzle provider)", () => {
       uniqueFacilitators: 6,
       realCommercePayments: 1200,
       realCommerceVolumeUsd: "40.000000",
+      agentsRegistered: 128,
+      agentsX402Linked: 47,
       diagnostics: {
         indexedSettlements: 1514,
         decodedPct: 95.64, // 1448/1514
@@ -145,7 +160,7 @@ describe("API e2e (mocked drizzle provider)", () => {
   });
 
   it("GET /stats handles an empty (all-zero) aggregate", async () => {
-    const empty = await createApp([], []);
+    const empty = await createApp([], [], []);
     try {
       const res = await http(empty).get("/stats").expect(200);
       expect(res.body).toEqual({
@@ -156,6 +171,8 @@ describe("API e2e (mocked drizzle provider)", () => {
         uniqueFacilitators: 0,
         realCommercePayments: 0,
         realCommerceVolumeUsd: "0.000000",
+        agentsRegistered: 0,
+        agentsX402Linked: 0,
         diagnostics: { indexedSettlements: 0, decodedPct: 0, uniqueSenders: 0 },
       });
     } finally {
@@ -192,6 +209,8 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
     const body = res.body as {
       x402Payments: number;
       x402VolumeUsd: string;
+      agentsRegistered: number;
+      agentsX402Linked: number;
       diagnostics: { indexedSettlements: number; decodedPct: number };
     };
     // Contract assertions, not exact counts — the tables keep growing.
@@ -205,6 +224,11 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
     expect(body.x402Payments).toBeLessThanOrEqual(
       body.diagnostics.indexedSettlements,
     );
+    // Agent counts present; x402-linked is a subset of registered.
+    expect(Number.isInteger(body.agentsRegistered)).toBe(true);
+    expect(body.agentsRegistered).toBeGreaterThanOrEqual(0);
+    expect(body.agentsX402Linked).toBeGreaterThanOrEqual(0);
+    expect(body.agentsX402Linked).toBeLessThanOrEqual(body.agentsRegistered);
   });
 
   it("GET /stats/commerce returns USDC-formatted class rows", async () => {

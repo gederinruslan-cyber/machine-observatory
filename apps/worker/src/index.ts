@@ -2,6 +2,7 @@
 // Ponder handlers (design decision 8). Owns the `enrichment` schema exclusively.
 import cron from "node-cron";
 
+import { enrichAgentRegistrations } from "./jobs/agent-registration.js";
 import { classifyCommerce } from "./jobs/commerce-class.js";
 import { reportFacilitatorCandidates } from "./jobs/facilitator-candidates.js";
 import { syncFacilitatorWallets } from "./jobs/facilitator-sync.js";
@@ -26,6 +27,11 @@ async function runDailyJobs(): Promise<void> {
     await reconcileX402Scan();
   } catch (err) {
     log.error("x402scan-reconcile failed", err);
+  }
+  try {
+    await enrichAgentRegistrations();
+  } catch (err) {
+    log.error("agent-registration failed", err);
   }
 }
 

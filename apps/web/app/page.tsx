@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 interface Stats {
   x402Payments: number;
   x402VolumeUsd: string;
-  uniqueSellers: number;
+  agentsRegistered: number;
 }
 
 const API_URL =
@@ -26,16 +26,16 @@ async function fetchStats(): Promise<Stats | null> {
     if (!res.ok) return null;
     const body: unknown = await res.json();
     if (typeof body !== "object" || body === null) return null;
-    const { x402Payments, x402VolumeUsd, uniqueSellers } =
+    const { x402Payments, x402VolumeUsd, agentsRegistered } =
       body as Partial<Stats>;
     if (
       typeof x402Payments !== "number" ||
       typeof x402VolumeUsd !== "string" ||
-      typeof uniqueSellers !== "number"
+      typeof agentsRegistered !== "number"
     ) {
       return null;
     }
-    return { x402Payments, x402VolumeUsd, uniqueSellers };
+    return { x402Payments, x402VolumeUsd, agentsRegistered };
   } catch {
     // API unreachable — the page still renders with the calibrating state.
     return null;
@@ -209,9 +209,9 @@ export default async function Home() {
               </div>
               <div className="stat">
                 <span className="stat-n">
-                  {integer.format(stats.uniqueSellers)}
+                  {integer.format(stats.agentsRegistered)}
                 </span>
-                <span className="stat-l">agents earning on Base</span>
+                <span className="stat-l">ERC-8004 agents catalogued</span>
               </div>
               <div className="stat live">
                 <span className="stat-n">

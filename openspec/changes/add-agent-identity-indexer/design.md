@@ -42,6 +42,15 @@ This change indexes the Identity Registry and joins it to payments. Binding cons
 
 ## Decisions
 
+### 0. Real-data note: empty/short agentWallet writes clear the wallet
+
+Verified against real Base agents (60,221 registered as of 2026-08-01): some agents
+write `agentWallet` and later overwrite it with an empty `0x` value. The current-wallet
+view therefore extracts an address only when the latest write carries a full 20-byte
+(≥42-hex) tail; a short/empty latest write yields NULL (cleared), matching
+`parseAgentWalletValue`. Without this guard the naive `'0x' || right(value,40)` produced
+malformed `0x0x…` wallets.
+
 ### 1. Metadata as an append-only event log; current-`agentWallet` as a view
 
 `MetadataSet` is indexed as immutable append-only chain-fact rows (agent, key, value, block,

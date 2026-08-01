@@ -15,11 +15,16 @@ BEGIN
   -- and 20-byte raw encodings alike) — this `right(...,40)` MUST stay in sync with
   -- parseAgentWalletValue() in apps/indexer/src/agent-identity.ts (the tested
   -- canonical form of this extraction).
+  -- Take the LATEST agentWallet write per agent, then extract the address only if
+  -- the value carries a full 20-byte (40-hex) tail — an empty/short value (e.g. a
+  -- `0x` clear seen in real Base data) yields NULL, matching parseAgentWalletValue.
   EXECUTE $view$
     CREATE OR REPLACE VIEW views.v_current_agent_wallet AS
     SELECT DISTINCT ON (m.agent_key)
       m.agent_key,
-      '0x' || right(m.metadata_value::text, 40) AS agent_wallet
+      CASE WHEN length(m.metadata_value::text) >= 42
+           THEN '0x' || right(m.metadata_value::text, 40)
+           ELSE NULL END AS agent_wallet
     FROM public.agent_metadata m
     JOIN public.agents a ON a.id = m.agent_key
     WHERE m.metadata_key = 'agentWallet'

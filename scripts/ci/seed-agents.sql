@@ -82,3 +82,20 @@ VALUES
    '0x000000000000000000000000000000000000000000000000000000000000dead',
    41670000, 0, 1770010000)
 ON CONFLICT (id) DO NOTHING;
+
+-- A settlement where agent 1's wallet is the BUYER, so the agent-profile fixture
+-- exercises the spend side of the identity↔payments join (settlement 1 from
+-- seed.sql already has agent 1's wallet as seller → earning). tx_from is the
+-- facilitator seeded post-migration in seed-agents-enrichment.sql (→ is_x402).
+INSERT INTO public.settlements
+  (id, chain_id, tx_hash, log_index, block_number, block_timestamp,
+   tx_from, authorizer, nonce, buyer, seller, amount, decode_source, confidence)
+VALUES
+  ('eip155:8453:0xa9enttestspend000000000000000000000000000000000000000000000:0',
+   'eip155:8453', '0xa9enttestspend', 0, 48506400, 1783802000,
+   '0x772003a2e9c2ccc8af956870a37a66f64f8cec38',
+   '0xe9030014f5dae217d0a152f02a043567b16c1abf', '0xnoncespend',
+   '0xe9030014f5dae217d0a152f02a043567b16c1abf',
+   '0x1111111111111111111111111111111111111111',
+   5000, 'calldata', 'confirmed')
+ON CONFLICT (id) DO NOTHING;

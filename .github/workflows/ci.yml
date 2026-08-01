@@ -87,5 +87,7 @@ jobs:
             echo "applying $f"
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
           done
+          # Enrichment rows depend on tables the migrations create — apply after.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-agents-enrichment.sql
       - name: Integration tests (real DATABASE_URL)
         run: pnpm test:integration

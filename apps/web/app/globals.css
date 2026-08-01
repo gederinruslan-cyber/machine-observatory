@@ -956,3 +956,162 @@ a {
     display: inline;
   }
 }
+
+/* --------------------------------------------------------- agent pages
+   The Register (agent list) + agent dossier. Inherit the journal tokens. */
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+.page-masthead {
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 20px;
+  margin-bottom: 28px;
+}
+.page-back {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--paper-dim);
+  text-decoration: none;
+}
+.page-back:hover {
+  color: var(--phosphor);
+}
+.page-title {
+  font-family: var(--serif);
+  font-size: clamp(28px, 5vw, 44px);
+  font-weight: 520;
+  margin: 12px 0 8px;
+  line-height: 1.1;
+}
+.page-sub {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--paper-dim);
+  margin: 0;
+}
+.agent-desc {
+  margin: 16px 0 0;
+  max-width: 68ch;
+  color: var(--paper);
+}
+.page-offline {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--amber);
+  border: 1px dashed var(--hairline);
+  padding: 20px;
+  border-radius: 6px;
+}
+.agents-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.agents-table th {
+  text-align: left;
+  color: var(--paper-dim);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.agents-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+.agents-table .num {
+  text-align: right;
+}
+.agents-table tbody tr:hover,
+.agents-table tr:hover {
+  background: var(--ink-raise);
+}
+.agent-link {
+  color: var(--paper);
+  text-decoration: none;
+  border-bottom: 1px solid var(--phosphor-dim);
+}
+.agent-link:hover {
+  color: var(--phosphor);
+}
+.mono {
+  font-family: var(--mono);
+}
+.dim {
+  color: var(--paper-dim);
+}
+.agent-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+@media (max-width: 640px) {
+  .agent-cols {
+    grid-template-columns: 1fr;
+  }
+}
+.agent-panel {
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 20px;
+  margin-bottom: 24px;
+}
+.panel-h {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+  margin: 0 0 14px;
+}
+.agent-panel .panel-h + .panel-h,
+.agent-panel h2.panel-h:not(:first-child) {
+  margin-top: 24px;
+}
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.kv dt {
+  font-family: var(--mono);
+  color: var(--paper-dim);
+}
+.kv dd {
+  margin: 0;
+}
+.agent-stats {
+  display: flex;
+  gap: 32px;
+}
+.svc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.svc-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.svc-name {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--phosphor);
+}
+.svc-endpoint {
+  font-size: 12px;
+  color: var(--paper-dim);
+  word-break: break-all;
+}

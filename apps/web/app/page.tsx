@@ -3,10 +3,12 @@ import { ObservationLog } from "./components/ObservationLog";
 // Always render fresh from the API — no static caching for live indexer stats.
 export const dynamic = "force-dynamic";
 
+// Classified x402 figures (from the API /stats views). Only the fields the
+// stats strip renders are validated here.
 interface Stats {
-  settlements: number;
-  decodedPct: number;
-  uniqueSenders: number;
+  x402Payments: number;
+  x402VolumeUsd: string;
+  uniqueSellers: number;
 }
 
 const API_URL =
@@ -24,15 +26,16 @@ async function fetchStats(): Promise<Stats | null> {
     if (!res.ok) return null;
     const body: unknown = await res.json();
     if (typeof body !== "object" || body === null) return null;
-    const { settlements, decodedPct, uniqueSenders } = body as Partial<Stats>;
+    const { x402Payments, x402VolumeUsd, uniqueSellers } =
+      body as Partial<Stats>;
     if (
-      typeof settlements !== "number" ||
-      typeof decodedPct !== "number" ||
-      typeof uniqueSenders !== "number"
+      typeof x402Payments !== "number" ||
+      typeof x402VolumeUsd !== "string" ||
+      typeof uniqueSellers !== "number"
     ) {
       return null;
     }
-    return { settlements, decodedPct, uniqueSenders };
+    return { x402Payments, x402VolumeUsd, uniqueSellers };
   } catch {
     // API unreachable — the page still renders with the calibrating state.
     return null;
@@ -40,6 +43,15 @@ async function fetchStats(): Promise<Stats | null> {
 }
 
 const integer = new Intl.NumberFormat("en-US");
+
+// USDC volume arrives as a decimal string (BigInt-safe on the API); parse only
+// for a compact display value.
+const usd = (value: string) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }).format(Number(value));
 
 const PILLARS = [
   {
@@ -187,21 +199,19 @@ export default async function Home() {
             <>
               <div className="stat">
                 <span className="stat-n">
-                  {integer.format(stats.settlements)}
+                  {integer.format(stats.x402Payments)}
                 </span>
-                <span className="stat-l">
-                  settlements indexed · since jul 2026
-                </span>
+                <span className="stat-l">x402 payments · since jul 2026</span>
               </div>
               <div className="stat">
-                <span className="stat-n">{stats.decodedPct.toFixed(1)}%</span>
-                <span className="stat-l">decoded from calldata</span>
+                <span className="stat-n">{usd(stats.x402VolumeUsd)}</span>
+                <span className="stat-l">USDC settled via x402</span>
               </div>
               <div className="stat">
                 <span className="stat-n">
-                  {integer.format(stats.uniqueSenders)}
+                  {integer.format(stats.uniqueSellers)}
                 </span>
-                <span className="stat-l">facilitator wallets observed</span>
+                <span className="stat-l">agents earning on Base</span>
               </div>
               <div className="stat live">
                 <span className="stat-n">

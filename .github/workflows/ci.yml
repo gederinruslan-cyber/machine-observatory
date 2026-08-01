@@ -72,9 +72,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Apply schema init + settlements fixture
+      - name: Apply schema init + settlements fixture + worker migrations
+        # Mirrors the worker's migrate() on startup: enrichment schema, the
+        # settlements fixture, then the worker migrations (facilitator_wallets,
+        # archive + views schemas, commerce_class, and the classification/stats
+        # views). The view migrations are guarded on settlements existing, so the
+        # seed must run before them.
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docker/postgres-init/01-enrichment-schema.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed.sql
+          for f in apps/worker/migrations/*.sql; do
+            echo "applying $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
       - name: Integration tests (real DATABASE_URL)
         run: pnpm test:integration

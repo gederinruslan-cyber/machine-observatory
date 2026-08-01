@@ -1,5 +1,11 @@
 // Chain-level ground truth. Sources and verification: docs/research/*.md (2026-07-11).
 
+export {
+  decodeSettlementCalldata,
+  USDC_BASE_LOWER,
+  type DecodedSettlement,
+} from "./decode.js";
+
 /** CAIP-2 chain identifiers (architecture spec: "Chain-agnostic data model"). */
 export const CHAIN_IDS = {
   base: "eip155:8453",

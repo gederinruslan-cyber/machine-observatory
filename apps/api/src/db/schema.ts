@@ -1,28 +1,30 @@
-import { integer, numeric, pgTable, text } from "drizzle-orm/pg-core";
+import { bigint, numeric, pgSchema, text } from "drizzle-orm/pg-core";
 
-// Read-only mapping of the Ponder-written settlements table (chain facts).
-// Column shapes verified against the live DB: Ponder stores t.bigint() as
-// numeric(78,0). In local dev this lives in `public`; once task 3.3 lands it
-// is read through the stable views schema instead.
-export const settlements = pgTable("settlements", {
-  /** `${chainId}:${txHash}:${logIndex}` */
-  id: text("id").primaryKey(),
-  /** CAIP-2, e.g. eip155:8453 */
-  chainId: text("chain_id").notNull(),
-  txHash: text("tx_hash").notNull(),
-  logIndex: integer("log_index").notNull(),
-  blockNumber: numeric("block_number", { mode: "bigint" }).notNull(),
-  blockTimestamp: numeric("block_timestamp", { mode: "bigint" }).notNull(),
-  /** Transaction sender — facilitator attribution key (superset indexing). */
-  txFrom: text("tx_from").notNull(),
-  authorizer: text("authorizer").notNull(),
-  nonce: text("nonce").notNull(),
-  buyer: text("buyer"),
-  seller: text("seller"),
-  /** USDC atomic units (6 decimals). */
-  amount: numeric("amount", { mode: "bigint" }),
-  /** 'calldata' | 'needs_receipt' | 'receipt' */
-  decodeSource: text("decode_source").notNull(),
-  /** 'confirmed' | 'probable' */
-  confidence: text("confidence").notNull(),
+// The API reads only the stable `views` schema (architecture spec: "API decoupled
+// from indexer" — never chain-fact tables directly). These map the aggregate
+// views created by the worker migrations; classification (is_x402, commerce_class)
+// and the archive+live union happen inside those views.
+const views = pgSchema("views");
+
+// Single-row headline aggregate. Counts are bigint (safe as JS numbers at this
+// scale); volumes are numeric(78,0) USDC atomic units read as strings — never
+// coerced to a JS number.
+export const vStats = views.table("v_stats", {
+  x402Payments: bigint("x402_payments", { mode: "number" }),
+  x402Volume: numeric("x402_volume"),
+  uniqueBuyers: bigint("unique_buyers", { mode: "number" }),
+  uniqueSellers: bigint("unique_sellers", { mode: "number" }),
+  uniqueFacilitators: bigint("unique_facilitators", { mode: "number" }),
+  realCommercePayments: bigint("real_commerce_payments", { mode: "number" }),
+  realCommerceVolume: numeric("real_commerce_volume"),
+  indexedSettlements: bigint("indexed_settlements", { mode: "number" }),
+  decoded: bigint("decoded", { mode: "number" }),
+  uniqueSenders: bigint("unique_senders", { mode: "number" }),
+});
+
+// Counts and USDC volume grouped by commerce_class, over x402 payments only.
+export const vCommerceBreakdown = views.table("v_commerce_breakdown", {
+  commerceClass: text("commerce_class"),
+  payments: bigint("payments", { mode: "number" }),
+  volume: numeric("volume"),
 });

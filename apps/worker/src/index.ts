@@ -2,8 +2,10 @@
 // Ponder handlers (design decision 8). Owns the `enrichment` schema exclusively.
 import cron from "node-cron";
 
+import { classifyCommerce } from "./jobs/commerce-class.js";
 import { reportFacilitatorCandidates } from "./jobs/facilitator-candidates.js";
 import { syncFacilitatorWallets } from "./jobs/facilitator-sync.js";
+import { reconcileX402Scan } from "./jobs/x402scan-reconcile.js";
 import { log } from "./log.js";
 import { migrate } from "./migrate.js";
 
@@ -14,6 +16,17 @@ async function runDailyJobs(): Promise<void> {
     log.error("facilitator-sync failed", err);
   }
   await reportFacilitatorCandidates();
+  // After facilitator sync so is_x402 (and thus the x402 set) is current.
+  try {
+    await classifyCommerce();
+  } catch (err) {
+    log.error("commerce-class failed", err);
+  }
+  try {
+    await reconcileX402Scan();
+  } catch (err) {
+    log.error("x402scan-reconcile failed", err);
+  }
 }
 
 await migrate();

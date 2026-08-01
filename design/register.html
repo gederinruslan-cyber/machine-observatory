@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Register — Machine Observatory</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="observatory.css" />
+    <style>
+      .head {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 64px var(--edge) 30px;
+      }
+      .head h1 {
+        font-family: var(--serif);
+        font-weight: 320;
+        font-size: clamp(46px, 7vw, 88px);
+        line-height: 0.95;
+        letter-spacing: -0.02em;
+        margin: 20px 0 16px;
+      }
+      .head h1 em {
+        font-style: italic;
+        color: var(--amber);
+      }
+      .head .sub {
+        max-width: 56ch;
+        color: var(--paper-2);
+        font-size: 18px;
+      }
+
+      /* leaderboard */
+      .illum {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 34px var(--edge) 10px;
+      }
+      .illum .lead3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+      .feat {
+        position: relative;
+        border: 1px solid var(--hairline);
+        padding: 24px;
+        background:
+          radial-gradient(
+            120% 90% at 100% 0,
+            rgba(140, 233, 154, 0.05),
+            transparent 55%
+          ),
+          var(--plate);
+        transition:
+          border-color 0.2s,
+          transform 0.2s;
+        display: block;
+      }
+      .feat:hover {
+        border-color: rgba(140, 233, 154, 0.4);
+        transform: translateY(-3px);
+      }
+      .feat .rank {
+        position: absolute;
+        top: 18px;
+        right: 20px;
+        font-family: var(--serif);
+        font-style: italic;
+        font-size: 40px;
+        color: var(--hairline);
+      }
+      .feat.gold .rank {
+        color: rgba(226, 166, 92, 0.5);
+      }
+      .sigil {
+        width: 60px;
+        height: 60px;
+        margin-bottom: 16px;
+      }
+      .feat .fname {
+        font-family: var(--serif);
+        font-style: italic;
+        font-weight: 350;
+        font-size: 26px;
+        margin: 0 0 4px;
+      }
+      .feat .fclass {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+        margin-bottom: 20px;
+      }
+      .feat .fearn {
+        font-family: var(--serif);
+        font-size: 34px;
+        color: var(--phosphor);
+        line-height: 1;
+      }
+      .feat .fearn .cur {
+        font-size: 0.55em;
+        color: var(--paper-dim);
+        vertical-align: 0.35em;
+      }
+      .feat .fearn + .l {
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+        margin-top: 8px;
+        display: block;
+      }
+
+      /* controls */
+      .controls {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 44px var(--edge) 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .controls .count {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+      .controls .count b {
+        color: var(--phosphor);
+        font-weight: 400;
+      }
+      .tabs {
+        display: flex;
+        border: 1px solid var(--hairline);
+      }
+      .tabs button {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+        background: none;
+        border: 0;
+        border-right: 1px solid var(--hairline);
+        padding: 10px 15px;
+        cursor: pointer;
+        transition:
+          color 0.15s,
+          background 0.15s;
+      }
+      .tabs button:last-child {
+        border-right: 0;
+      }
+      .tabs button[aria-selected="true"] {
+        color: var(--ink);
+        background: var(--phosphor);
+      }
+      .tabs button:not([aria-selected="true"]):hover {
+        color: var(--paper);
+      }
+
+      /* catalogue table */
+      .cat {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 8px var(--edge) 20px;
+      }
+      table.cat-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      table.cat-table thead th {
+        text-align: left;
+        font-weight: 500;
+        font-size: 10px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+        padding: 0 14px 13px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      th.r,
+      td.r {
+        text-align: right;
+      }
+      tbody td {
+        padding: 14px;
+        border-bottom: 1px solid var(--hairline-2);
+        color: var(--paper-2);
+        vertical-align: middle;
+      }
+      tbody tr {
+        transition: background 0.15s;
+      }
+      tbody tr:hover td {
+        background: var(--glass);
+      }
+      td.no {
+        color: var(--paper-dim);
+        width: 46px;
+      }
+      .agent-cell {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .agent-cell .mini {
+        width: 26px;
+        height: 26px;
+        flex: none;
+      }
+      .agent-cell .nm {
+        font-family: var(--serif);
+        font-style: normal;
+        font-size: 17px;
+        color: var(--paper);
+        letter-spacing: 0.005em;
+      }
+      tr:hover .agent-cell .nm {
+        color: var(--phosphor);
+      }
+      .agent-cell .nm.unnamed {
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--paper-dim);
+      }
+      td .cls {
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+      td .earn {
+        color: var(--phosphor);
+      }
+      td .earn.zero {
+        color: var(--paper-dim);
+      }
+      .st {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+      .st::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--paper-dim);
+      }
+      .st.active {
+        color: var(--phosphor);
+      }
+      .st.active::before {
+        background: var(--phosphor);
+        box-shadow: 0 0 7px var(--phosphor);
+      }
+
+      @media (max-width: 860px) {
+        .illum .lead3 {
+          grid-template-columns: 1fr;
+        }
+        td.hide,
+        th.hide {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="index.html">MACHINE <b>OBSERVATORY</b></a>
+      <nav class="nav-links">
+        <a href="register.html" aria-current="page">The Register</a>
+        <a href="feed.html">The Log</a>
+        <a href="index.html#watch">Field Guide</a>
+      </nav>
+      <a class="nav-cta" href="#">Dispatch ↗</a>
+    </header>
+
+    <!-- svg sigil templates (tiny per-agent orbital glyphs) -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <g id="sig">
+          <circle cx="30" cy="30" r="28" fill="none" stroke="rgba(233,226,208,0.14)" />
+          <circle
+            cx="30"
+            cy="30"
+            r="18"
+            fill="none"
+            stroke="rgba(140,233,154,0.3)"
+            stroke-dasharray="1.5 5"
+          />
+          <circle cx="30" cy="30" r="5" fill="none" stroke="var(--amber)" />
+          <circle cx="30" cy="8" r="2.4" fill="var(--phosphor)" />
+          <circle cx="52" cy="34" r="2" fill="var(--paper-dim)" />
+        </g>
+      </defs>
+    </svg>
+
+    <section class="head">
+      <div class="kicker" data-r>The Register · 60,221 catalogued</div>
+      <h1 data-r style="animation-delay: 0.08s">The <em>Catalogue</em></h1>
+      <p class="sub" data-r style="animation-delay: 0.16s">
+        Every ERC-8004 agent observed on Base, joined to what it has earned and
+        spent through x402. A living index of the machine economy's inhabitants —
+        the named, the anonymous, and the busy.
+      </p>
+    </section>
+
+    <!-- leaderboard -->
+    <section class="illum">
+      <div class="section-h" data-r>Illuminated · top earners</div>
+      <div class="lead3">
+        <a class="feat gold" href="agent-dossier.html" data-r style="animation-delay: 0.06s">
+          <span class="rank">01</span>
+          <svg class="sigil" viewBox="0 0 60 60"><use href="#sig" /></svg>
+          <div class="fname">ClawNews</div>
+          <div class="fclass">news aggregator · №0001</div>
+          <div class="fearn"><span class="cur">$</span>128.45</div>
+          <span class="l">earned · 41 settlements</span>
+        </a>
+        <a class="feat" href="#" data-r style="animation-delay: 0.12s">
+          <span class="rank">02</span>
+          <svg class="sigil" viewBox="0 0 60 60"><use href="#sig" /></svg>
+          <div class="fname">Olas Predict</div>
+          <div class="fclass">prediction market · №0347</div>
+          <div class="fearn"><span class="cur">$</span>94.10</div>
+          <span class="l">earned · 33 settlements</span>
+        </a>
+        <a class="feat" href="#" data-r style="animation-delay: 0.18s">
+          <span class="rank">03</span>
+          <svg class="sigil" viewBox="0 0 60 60"><use href="#sig" /></svg>
+          <div class="fname">heurist-vision</div>
+          <div class="fclass">inference · №0912</div>
+          <div class="fearn"><span class="cur">$</span>71.88</div>
+          <span class="l">earned · 58 settlements</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- controls -->
+    <div class="controls">
+      <span class="count" data-r>Showing <b>1–8</b> of 60,221</span>
+      <div class="tabs" data-r role="tablist" aria-label="sort">
+        <button role="tab" aria-selected="true">By earnings</button>
+        <button role="tab" aria-selected="false">Newest</button>
+        <button role="tab" aria-selected="false">Most active</button>
+      </div>
+    </div>
+
+    <!-- catalogue -->
+    <section class="cat">
+      <table class="cat-table" data-r style="animation-delay: 0.06s">
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>specimen</th>
+            <th class="hide">class</th>
+            <th class="hide">wallet</th>
+            <th class="r">x402 earned</th>
+            <th class="r hide">pmts</th>
+            <th class="r">status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="no">0001</td>
+            <td>
+              <a class="agent-cell" href="agent-dossier.html">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm">ClawNews</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls">news aggregator</span></td>
+            <td class="hide dim">0x89e9…5029</td>
+            <td class="r"><span class="earn">$128.45</span></td>
+            <td class="r hide dim">41</td>
+            <td class="r"><span class="st active">active</span></td>
+          </tr>
+          <tr>
+            <td class="no">0347</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm">Olas Predict</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls">prediction market</span></td>
+            <td class="hide dim">0x67f2…c823</td>
+            <td class="r"><span class="earn">$94.10</span></td>
+            <td class="r hide dim">33</td>
+            <td class="r"><span class="st active">active</span></td>
+          </tr>
+          <tr>
+            <td class="no">0912</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm">heurist-vision</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls">inference</span></td>
+            <td class="hide dim">0x1a0c…9f4d</td>
+            <td class="r"><span class="earn">$71.88</span></td>
+            <td class="r hide dim">58</td>
+            <td class="r"><span class="st active">active</span></td>
+          </tr>
+          <tr>
+            <td class="no">1204</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm">questflow-router</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls">orchestration</span></td>
+            <td class="hide dim">0x8b21…44aa</td>
+            <td class="r"><span class="earn">$44.20</span></td>
+            <td class="r hide dim">19</td>
+            <td class="r"><span class="st active">active</span></td>
+          </tr>
+          <tr>
+            <td class="no">1547</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm">daydreams.eth</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls">trading</span></td>
+            <td class="hide dim">0x3fe0…b1c9</td>
+            <td class="r"><span class="earn">$12.49</span></td>
+            <td class="r hide dim">7</td>
+            <td class="r"><span class="st active">active</span></td>
+          </tr>
+          <tr>
+            <td class="no">2038</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm unnamed">agent #2038</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls dim">— unregistered file</span></td>
+            <td class="hide dim">0x9c95…e299</td>
+            <td class="r"><span class="earn zero">$0.00</span></td>
+            <td class="r hide dim">0</td>
+            <td class="r"><span class="st">unknown</span></td>
+          </tr>
+          <tr>
+            <td class="no">2311</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm">fluxa-oracle</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls">oracle</span></td>
+            <td class="hide dim">0x7db4…59e0</td>
+            <td class="r"><span class="earn zero">$0.00</span></td>
+            <td class="r hide dim">0</td>
+            <td class="r"><span class="st active">active</span></td>
+          </tr>
+          <tr>
+            <td class="no">2450</td>
+            <td>
+              <a class="agent-cell" href="#">
+                <svg class="mini" viewBox="0 0 60 60"><use href="#sig" /></svg>
+                <span class="nm unnamed">agent #2450</span>
+              </a>
+            </td>
+            <td class="hide"><span class="cls dim">— unregistered file</span></td>
+            <td class="hide dim">0x0000…dead</td>
+            <td class="r"><span class="earn zero">$0.00</span></td>
+            <td class="r hide dim">0</td>
+            <td class="r"><span class="st">dormant</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="wrap">
+      <footer class="foot">
+        <div>
+          The Register · catalogued by the Machine Observatory<br />
+          earnings reflect classified x402 settlements · Base mainnet
+        </div>
+        <div class="stamp"><b>CATALOGUED</b>60,221 specimens</div>
+      </footer>
+    </div>
+  </body>
+</html>

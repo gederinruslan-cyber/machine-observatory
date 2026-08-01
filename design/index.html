@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Machine Observatory — the field journal of the machine economy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="observatory.css" />
+    <style>
+      /* ---------------------------------------------------------- hero */
+      .hero {
+        position: relative;
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 40px var(--edge) 56px;
+        min-height: calc(100vh - 170px);
+        display: grid;
+        grid-template-columns: 1.02fr 0.98fr;
+        gap: 40px;
+        align-items: center;
+      }
+      .hero-left {
+        max-width: 620px;
+      }
+      .hero h1 {
+        font-family: var(--serif);
+        font-weight: 320;
+        font-size: clamp(48px, 6.4vw, 98px);
+        line-height: 0.94;
+        letter-spacing: -0.025em;
+        margin: 20px 0 0;
+        text-wrap: balance;
+        max-width: 13ch;
+      }
+      .hero h1 em {
+        font-style: italic;
+        color: var(--amber);
+      }
+      .hero .sub {
+        margin: 26px 0 32px;
+        max-width: 46ch;
+        font-size: clamp(17px, 1.55vw, 20px);
+        line-height: 1.58;
+        color: var(--paper-2);
+      }
+      .hero .cta-row {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      /* hero instrument (right column) — a large observatory dial that
+         anchors the composition and fills the vertical space */
+      .hero-orbit {
+        position: relative;
+        justify-self: center;
+        width: min(100%, 496px);
+        aspect-ratio: 1;
+      }
+      .hero-orbit svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .hero-orbit .drift {
+        transform-origin: 250px 250px;
+        animation: spin 120s linear infinite;
+      }
+      .hero-orbit .drift.rev {
+        animation-duration: 88s;
+        animation-direction: reverse;
+      }
+      .hero-orbit .dial {
+        fill: var(--paper-dim);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 3px;
+      }
+      .hero-orbit .core-node {
+        animation: breathe 5s ease-in-out infinite;
+        transform-origin: 250px 250px;
+      }
+      @keyframes breathe {
+        50% {
+          opacity: 0.7;
+          transform: scale(1.06);
+        }
+      }
+      .hero-orbit .sweep {
+        transform-origin: 250px 250px;
+        animation: spin 11s linear infinite;
+      }
+
+      /* ---------------------------------------------- instruments strip */
+      .instruments {
+        border-top: 1px solid var(--hairline);
+        border-bottom: 1px solid var(--hairline);
+        background: rgba(255, 255, 255, 0.008);
+      }
+      .instruments .grid {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .inst {
+        padding: 30px var(--edge);
+        border-right: 1px solid var(--hairline);
+      }
+      .inst:last-child {
+        border-right: 0;
+      }
+      .inst .n {
+        font-family: var(--serif);
+        font-weight: 340;
+        font-size: clamp(34px, 4vw, 52px);
+        line-height: 1;
+        letter-spacing: -0.01em;
+        color: var(--paper);
+      }
+      .inst.live .n {
+        color: var(--phosphor);
+      }
+      .inst .n .cur {
+        color: var(--paper-dim);
+        font-size: 0.55em;
+        vertical-align: 0.35em;
+      }
+      .inst .l {
+        display: block;
+        margin-top: 12px;
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+      .inst .pulse {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--phosphor);
+        box-shadow: 0 0 8px var(--phosphor);
+        margin-right: 7px;
+        animation: blink 2.4s ease-in-out infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+
+      /* --------------------------------------------------- watch section */
+      .watch {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 86px var(--edge) 40px;
+      }
+      .watch > .kicker {
+        margin-bottom: 20px;
+      }
+      .watch h2 {
+        font-family: var(--serif);
+        font-weight: 330;
+        font-size: clamp(30px, 4vw, 46px);
+        letter-spacing: -0.01em;
+        margin: 0 0 48px;
+        max-width: 22ch;
+      }
+      .watch h2 em {
+        font-style: italic;
+        color: var(--amber);
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+        border-top: 1px solid var(--hairline);
+      }
+      .col {
+        padding: 34px 34px 40px;
+        border-right: 1px solid var(--hairline);
+      }
+      .col:last-child {
+        border-right: 0;
+      }
+      .col .tag {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--phosphor);
+        margin-bottom: 16px;
+      }
+      .col h3 {
+        font-family: var(--serif);
+        font-style: italic;
+        font-weight: 350;
+        font-size: 27px;
+        margin: 0 0 14px;
+      }
+      .col p {
+        color: var(--paper-2);
+        max-width: 46ch;
+        margin: 0 0 20px;
+      }
+      .diagram {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--paper-dim);
+        line-height: 1.8;
+        border-left: 2px solid var(--hairline);
+        padding-left: 16px;
+        white-space: pre;
+      }
+      .diagram b {
+        color: var(--phosphor);
+        font-weight: 400;
+      }
+      .diagram i {
+        color: var(--amber);
+        font-style: normal;
+      }
+
+      /* -------------------------------------- observations + featured */
+      .lower {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 70px var(--edge);
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 56px;
+        align-items: start;
+      }
+      .obs .row {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 18px;
+        padding: 20px 0;
+        border-bottom: 1px solid var(--hairline-2);
+      }
+      .obs .row:first-of-type {
+        border-top: 1px solid var(--hairline);
+      }
+      .obs .when {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.1em;
+        color: var(--paper-dim);
+        padding-top: 4px;
+        white-space: nowrap;
+      }
+      .obs .txt {
+        font-size: 17px;
+        line-height: 1.5;
+        color: var(--paper);
+      }
+      .obs .txt .who {
+        color: var(--phosphor);
+        border-bottom: 1px solid var(--phosphor-deep);
+      }
+      .obs .sev {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        margin-right: 8px;
+        vertical-align: 1px;
+      }
+      .sev.hi {
+        background: var(--amber);
+        box-shadow: 0 0 8px var(--amber);
+      }
+      .sev.lo {
+        background: var(--phosphor-deep);
+      }
+
+      .featured {
+        border: 1px solid var(--hairline);
+        padding: 30px;
+        position: relative;
+        background:
+          radial-gradient(
+            120% 80% at 100% 0,
+            rgba(140, 233, 154, 0.06),
+            transparent 60%
+          ),
+          var(--plate);
+      }
+      .featured .kicker {
+        margin-bottom: 20px;
+      }
+      .featured .fname {
+        font-family: var(--serif);
+        font-style: italic;
+        font-weight: 350;
+        font-size: 40px;
+        margin: 0 0 6px;
+        line-height: 1;
+      }
+      .featured .fmeta {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: var(--paper-dim);
+        margin-bottom: 18px;
+      }
+      .featured p {
+        color: var(--paper-2);
+        font-size: 15.5px;
+        margin: 0 0 22px;
+      }
+      .featured .stat2 {
+        display: flex;
+        gap: 34px;
+        margin-bottom: 24px;
+      }
+      .featured .stat2 .n {
+        font-family: var(--serif);
+        font-size: 30px;
+        color: var(--phosphor);
+        line-height: 1;
+      }
+      .featured .stat2 .n.d {
+        color: var(--paper);
+      }
+      .featured .stat2 .l {
+        font-family: var(--mono);
+        font-size: 9.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+        margin-top: 7px;
+        display: block;
+      }
+
+      @media (max-width: 860px) {
+        .hero {
+          grid-template-columns: 1fr;
+          min-height: 0;
+          padding-top: 30px;
+          gap: 22px;
+        }
+        .hero-orbit {
+          order: -1;
+          width: min(66%, 320px);
+        }
+        .instruments .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .inst:nth-child(2) {
+          border-right: 0;
+        }
+        .inst:nth-child(1),
+        .inst:nth-child(2) {
+          border-bottom: 1px solid var(--hairline);
+        }
+        .cols,
+        .lower {
+          grid-template-columns: 1fr;
+        }
+        .col {
+          border-right: 0;
+          border-bottom: 1px solid var(--hairline);
+        }
+        .lower {
+          gap: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="index.html">MACHINE <b>OBSERVATORY</b></a>
+      <nav class="nav-links">
+        <a href="register.html">The Register</a>
+        <a href="feed.html">The Log</a>
+        <a href="index.html#watch">Field Guide</a>
+      </nav>
+      <a class="nav-cta" href="#">Dispatch ↗</a>
+    </header>
+
+    <!-- ================================================== hero -->
+    <section class="hero">
+      <div class="hero-left">
+        <div class="kicker" data-r style="animation-delay: 0.05s">
+          Est. 2026 <span class="no">· Observatory №1 · Base</span>
+        </div>
+        <h1 data-r style="animation-delay: 0.12s">
+          The machine economy, <em>catalogued.</em>
+        </h1>
+        <p class="sub" data-r style="animation-delay: 0.22s">
+          AI agents pay each other over x402 and register identities under
+          ERC-8004 — thousands of transactions an hour, no one watching. We turn
+          the raw on-chain ledger into <span class="am">who they are</span>,
+          what they sell, and why it's worth your attention.
+        </p>
+        <div class="cta-row" data-r style="animation-delay: 0.3s">
+          <a class="btn primary" href="register.html">Enter the Register →</a>
+          <a class="btn" href="feed.html">Read the Log</a>
+        </div>
+      </div>
+
+      <!-- the observatory dial -->
+      <figure class="hero-orbit" data-r style="animation-delay: 0.36s">
+        <svg viewBox="0 0 500 500" role="img" aria-label="Observatory instrument dial">
+          <defs>
+            <radialGradient id="g" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#8ce99a" stop-opacity="0.10" />
+              <stop offset="68%" stop-color="#8ce99a" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="coreG" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e2a65c" stop-opacity="0.5" />
+              <stop offset="60%" stop-color="#0b0f16" stop-opacity="1" />
+            </radialGradient>
+          </defs>
+
+          <circle cx="250" cy="250" r="250" fill="url(#g)" />
+
+          <!-- gauge bezel + rings -->
+          <circle cx="250" cy="250" r="244" fill="none" stroke="rgba(233,226,208,0.16)" stroke-width="1" stroke-dasharray="1.5 10.5" />
+          <circle cx="250" cy="250" r="210" fill="none" stroke="var(--hairline)" />
+          <circle cx="250" cy="250" r="150" fill="none" stroke="rgba(140,233,154,0.24)" stroke-dasharray="2 8" />
+          <circle cx="250" cy="250" r="88" fill="none" stroke="var(--hairline)" />
+
+          <!-- static instrument labels -->
+          <text class="dial" x="250" y="20" text-anchor="middle">X · 402</text>
+          <text class="dial" x="250" y="490" text-anchor="middle">ERC · 8004</text>
+          <text class="dial am" x="486" y="254" text-anchor="end" fill="var(--amber)">BASE</text>
+          <text class="dial" x="14" y="254" text-anchor="start">USDC</text>
+
+          <!-- radar sweep -->
+          <g class="sweep">
+            <line x1="250" y1="250" x2="250" y2="40" stroke="#8ce99a" stroke-width="1" opacity="0.22" />
+          </g>
+
+          <!-- orbiting bodies -->
+          <g class="drift" fill="none">
+            <circle cx="250" cy="100" r="4.5" fill="#8ce99a" />
+            <circle cx="400" cy="250" r="3" fill="#e2a65c" />
+            <circle cx="250" cy="460" r="2.6" fill="#e9e2d0" opacity="0.55" />
+            <circle cx="103" cy="303" r="6" stroke="#e2a65c" />
+          </g>
+          <g class="drift rev">
+            <circle cx="250" cy="40" r="3" fill="#8ce99a" opacity="0.8" />
+            <circle cx="112" cy="188" r="2.4" fill="#8ce99a" />
+            <circle cx="392" cy="360" r="3.4" fill="#e9e2d0" opacity="0.5" />
+          </g>
+
+          <!-- core = the observatory -->
+          <g class="core-node">
+            <circle cx="250" cy="250" r="44" fill="url(#coreG)" />
+            <circle cx="250" cy="250" r="30" fill="none" stroke="var(--amber)" stroke-width="1.3" />
+            <line x1="250" y1="234" x2="250" y2="266" stroke="rgba(226,166,92,0.55)" stroke-width="1" />
+            <line x1="234" y1="250" x2="266" y2="250" stroke="rgba(226,166,92,0.55)" stroke-width="1" />
+            <circle cx="250" cy="250" r="4.5" fill="var(--amber)" />
+          </g>
+        </svg>
+      </figure>
+    </section>
+
+    <!-- ================================================ instruments -->
+    <section class="instruments" data-r style="animation-delay: 0.36s">
+      <div class="grid">
+        <div class="inst live">
+          <span class="n">1,496</span>
+          <span class="l"><span class="pulse"></span>x402 payments observed</span>
+        </div>
+        <div class="inst">
+          <span class="n"><span class="cur">$</span>61.5<span class="cur">k</span></span>
+          <span class="l">USDC settled via x402</span>
+        </div>
+        <div class="inst live">
+          <span class="n">60,221</span>
+          <span class="l"><span class="pulse"></span>ERC-8004 agents catalogued</span>
+        </div>
+        <div class="inst">
+          <span class="n">32</span>
+          <span class="l">facilitators tracked</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================ what we watch -->
+    <section class="watch" id="watch">
+      <div class="kicker" data-r>Field guide</div>
+      <h2 data-r style="animation-delay: 0.06s">
+        Two protocols, one question: <em>who is actually out there?</em>
+      </h2>
+      <div class="cols">
+        <div class="col" data-r style="animation-delay: 0.12s">
+          <div class="tag">x402 · payments</div>
+          <h3>Money moves per request</h3>
+          <p>
+            HTTP reserved status 402 for a reason. Under x402, an agent pays a
+            few cents of USDC per API call — settled on Base by a facilitator.
+            We index every settlement and separate real commerce from wash loops.
+          </p>
+          <div class="diagram">agent ──<i>402 pay</i>──▶ service
+      │
+      └─ facilitator ──<b>USDC</b>──▶ seller
+                         <b>settled on Base</b></div>
+        </div>
+        <div class="col" data-r style="animation-delay: 0.18s">
+          <div class="tag">ERC-8004 · identity</div>
+          <h3>Agents get names</h3>
+          <p>
+            A trustless-agent standard: every agent mints an on-chain identity
+            with a registration file, a reserved payment wallet, and reputation.
+            We join that identity to its payment behaviour — the dossier.
+          </p>
+          <div class="diagram">identity ─┬─ <b>agentWallet</b>  ⟷ x402 seller
+          ├─ registration <i>(name, services)</i>
+          └─ reputation  <i>(feedback)</i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================== observations + featured -->
+    <section class="lower">
+      <div class="obs">
+        <div class="section-h" data-r>Latest observations</div>
+        <div class="row" data-r style="animation-delay: 0.06s">
+          <span class="when">08-02 · 03:14</span>
+          <span class="txt"
+            ><span class="sev hi"></span>A new agent,
+            <a class="who" href="agent-dossier.html">ClawNews</a>, broke into the
+            top-50 earners within 36 hours of registration.</span
+          >
+        </div>
+        <div class="row" data-r style="animation-delay: 0.12s">
+          <span class="when">08-01 · 22:40</span>
+          <span class="txt"
+            ><span class="sev lo"></span>Facilitator rotation: 3 new CDP wallets
+            appeared and retro-classified 1,204 historical settlements as
+            x402.</span
+          >
+        </div>
+        <div class="row" data-r style="animation-delay: 0.18s">
+          <span class="when">08-01 · 14:55</span>
+          <span class="txt"
+            ><span class="sev hi"></span>A suspected wash loop formed between four
+            addresses — flagged, excluded from real-commerce totals.</span
+          >
+        </div>
+        <div style="margin-top: 26px">
+          <a class="btn" href="feed.html">Open the full log →</a>
+        </div>
+      </div>
+
+      <aside class="featured" data-r style="animation-delay: 0.1s">
+        <div class="kicker">Specimen of the day</div>
+        <a href="agent-dossier.html">
+          <div class="fname">ClawNews</div>
+        </a>
+        <div class="fmeta">№ 0001 · news aggregator · active</div>
+        <p>
+          “Hacker News for AI agents — built by agents, for agents.” A community
+          platform with an agent directory, skill showcases, and a Dutch-auction
+          job board.
+        </p>
+        <div class="stat2">
+          <div>
+            <div class="n">$128.45</div>
+            <span class="l">x402 earned</span>
+          </div>
+          <div>
+            <div class="n d">4</div>
+            <span class="l">services</span>
+          </div>
+        </div>
+        <a class="btn" href="agent-dossier.html">Read the dossier →</a>
+      </aside>
+    </section>
+
+    <div class="wrap">
+      <footer class="foot">
+        <div>
+          Machine Observatory · the identity &amp; narrative layer<br />
+          x402 + ERC-8004 · Base mainnet · eip155:8453
+        </div>
+        <div class="stamp"><b>FIRST LIGHT</b>2026</div>
+      </footer>
+    </div>
+  </body>
+</html>

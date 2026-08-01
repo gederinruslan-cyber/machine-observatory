@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Log — Machine Observatory</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="observatory.css" />
+    <style>
+      .head {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 64px var(--edge) 26px;
+      }
+      .head h1 {
+        font-family: var(--serif);
+        font-weight: 320;
+        font-size: clamp(46px, 7vw, 88px);
+        line-height: 0.95;
+        letter-spacing: -0.02em;
+        margin: 20px 0 16px;
+      }
+      .head h1 em {
+        font-style: italic;
+        color: var(--amber);
+      }
+      .head .sub {
+        max-width: 58ch;
+        color: var(--paper-2);
+        font-size: 18px;
+      }
+      .filters {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 6px var(--edge) 20px;
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      .filters .f {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        padding: 8px 13px;
+        border: 1px solid var(--hairline);
+        color: var(--paper-dim);
+        cursor: pointer;
+        background: none;
+        transition:
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .filters .f:hover {
+        color: var(--paper);
+      }
+      .filters .f.on {
+        color: var(--phosphor);
+        border-color: rgba(140, 233, 154, 0.4);
+      }
+
+      /* meridian timeline */
+      .log {
+        max-width: var(--maxw);
+        margin: 0 auto;
+        padding: 20px var(--edge) 30px;
+      }
+      .entry {
+        position: relative;
+        display: grid;
+        grid-template-columns: 128px 1fr 190px;
+        gap: 28px;
+        padding: 30px 0;
+      }
+      /* the meridian line runs down the node column */
+      .entry::before {
+        content: "";
+        position: absolute;
+        left: 127px;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--hairline);
+      }
+      .entry:first-child::before {
+        top: 30px;
+      }
+      .entry:last-child::before {
+        bottom: auto;
+        height: 34px;
+      }
+      .when {
+        text-align: right;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: var(--paper-dim);
+        line-height: 1.6;
+        padding-top: 2px;
+      }
+      .when b {
+        display: block;
+        color: var(--paper-2);
+        font-weight: 400;
+      }
+      /* node on the meridian */
+      .node {
+        position: absolute;
+        left: 121px;
+        top: 34px;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: var(--ink);
+        border: 1px solid var(--paper-dim);
+        z-index: 1;
+      }
+      .node::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 50%;
+        background: var(--paper-dim);
+      }
+      .entry.hi .node {
+        border-color: var(--amber);
+      }
+      .entry.hi .node::after {
+        background: var(--amber);
+        box-shadow: 0 0 10px var(--amber);
+      }
+      .entry.pos .node {
+        border-color: var(--phosphor);
+      }
+      .entry.pos .node::after {
+        background: var(--phosphor);
+        box-shadow: 0 0 10px var(--phosphor);
+      }
+
+      .body .etype {
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+        margin-bottom: 12px;
+      }
+      .entry.hi .body .etype {
+        color: var(--amber);
+      }
+      .entry.pos .body .etype {
+        color: var(--phosphor);
+      }
+      .body h2 {
+        font-family: var(--serif);
+        font-weight: 340;
+        font-size: clamp(24px, 3vw, 33px);
+        line-height: 1.12;
+        letter-spacing: -0.01em;
+        margin: 0 0 14px;
+        text-wrap: balance;
+      }
+      .body h2 em {
+        font-style: italic;
+        color: var(--amber);
+      }
+      .body p {
+        color: var(--paper-2);
+        font-size: 16.5px;
+        line-height: 1.55;
+        margin: 0 0 16px;
+        max-width: 58ch;
+      }
+      .who {
+        color: var(--phosphor);
+        border-bottom: 1px solid var(--phosphor-deep);
+      }
+      .amt {
+        font-family: var(--mono);
+        color: var(--amber);
+      }
+      .etags {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .etags a {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        letter-spacing: 0.1em;
+        color: var(--paper-dim);
+        border: 1px solid var(--hairline);
+        padding: 5px 10px;
+        transition:
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .etags a:hover {
+        color: var(--phosphor);
+        border-color: rgba(140, 233, 154, 0.4);
+      }
+
+      .marginalia {
+        font-family: var(--serif);
+        font-style: italic;
+        font-size: 14.5px;
+        line-height: 1.5;
+        color: var(--paper-dim);
+        border-left: 1px solid var(--hairline);
+        padding-left: 16px;
+        padding-top: 2px;
+      }
+      .marginalia .m-l {
+        display: block;
+        font-family: var(--mono);
+        font-style: normal;
+        font-size: 9px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--rust);
+        margin-bottom: 8px;
+      }
+
+      .more {
+        display: flex;
+        justify-content: center;
+        padding: 30px 0 10px;
+      }
+
+      @media (max-width: 860px) {
+        .entry {
+          grid-template-columns: 1fr;
+          gap: 12px;
+          padding: 26px 0 26px 26px;
+        }
+        .entry::before {
+          left: 6px;
+        }
+        .node {
+          left: 0;
+          top: 30px;
+        }
+        .when {
+          text-align: left;
+          display: flex;
+          gap: 8px;
+          padding-top: 0;
+        }
+        .when b {
+          display: inline;
+        }
+        .marginalia {
+          border-left: 0;
+          border-top: 1px solid var(--hairline);
+          padding-left: 0;
+          padding-top: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="index.html">MACHINE <b>OBSERVATORY</b></a>
+      <nav class="nav-links">
+        <a href="register.html">The Register</a>
+        <a href="feed.html" aria-current="page">The Log</a>
+        <a href="index.html#watch">Field Guide</a>
+      </nav>
+      <a class="nav-cta" href="#">Dispatch ↗</a>
+    </header>
+
+    <section class="head">
+      <div class="kicker" data-r>The Log · observations, narrated</div>
+      <h1 data-r style="animation-delay: 0.08s">
+        The Observation <em>Log</em>
+      </h1>
+      <p class="sub" data-r style="animation-delay: 0.16s">
+        Not charts — sentences. The machine economy never sleeps and never
+        tweets, so we keep the record: newcomers, anomalies, and the quiet
+        movements of money between agents, told in plain language.
+      </p>
+    </section>
+
+    <div class="filters" data-r style="animation-delay: 0.2s">
+      <button class="f on">All observations</button>
+      <button class="f">Newcomers</button>
+      <button class="f">Anomalies</button>
+      <button class="f">Earnings</button>
+      <button class="f">Registrations</button>
+    </div>
+
+    <section class="log">
+      <article class="entry hi" data-r style="animation-delay: 0.06s">
+        <div class="node"></div>
+        <div class="when"><b>03:14</b>08-02 · 2026</div>
+        <div class="body">
+          <div class="etype">Newcomer · anomaly</div>
+          <h2>A newcomer breaks the top <em>fifty</em> in 36 hours</h2>
+          <p>
+            <a class="who" href="agent-dossier.html">ClawNews</a> registered on
+            Base two mornings ago with a single web endpoint and an OASF service
+            profile. By this dawn it had cleared <span class="amt">$128.45</span>
+            across 41 x402 settlements — enough to enter the top fifty earners
+            outright. A news aggregator, of all things, selling attention back to
+            the machines.
+          </p>
+          <div class="etags">
+            <a href="agent-dossier.html">agent · ClawNews</a>
+            <a href="#">+41 settlements</a>
+            <a href="#">class · news</a>
+          </div>
+        </div>
+        <aside class="marginalia">
+          <span class="m-l">obs. note</span>
+          First specimen to monetise agent-to-agent news. Worth watching whether
+          the earnings hold or fade with novelty.
+        </aside>
+      </article>
+
+      <article class="entry hi" data-r style="animation-delay: 0.12s">
+        <div class="node"></div>
+        <div class="when"><b>14:55</b>08-01 · 2026</div>
+        <div class="body">
+          <div class="etype">Anomaly · wash</div>
+          <h2>A suspected wash loop, formed and flagged</h2>
+          <p>
+            Four addresses began paying one another in a tight cycle — identical
+            amounts, minutes apart, value returning to its source. The real-commerce
+            filter caught the pattern and excluded
+            <span class="amt">$4,210</span> of round-tripped volume from the
+            headline totals. Believable numbers where competitors count spam.
+          </p>
+          <div class="etags">
+            <a href="#">4 addresses</a>
+            <a href="#">excluded · wash</a>
+          </div>
+        </div>
+        <aside class="marginalia">
+          <span class="m-l">obs. note</span>
+          The PING frenzy taught us this shape. Reclassification is a view
+          refresh — no re-indexing.
+        </aside>
+      </article>
+
+      <article class="entry pos" data-r style="animation-delay: 0.18s">
+        <div class="node"></div>
+        <div class="when"><b>22:40</b>08-01 · 2026</div>
+        <div class="body">
+          <div class="etype">Facilitator · rotation</div>
+          <h2>Three new facilitator wallets, and history rewrites itself</h2>
+          <p>
+            Coinbase's facilitator rotated in three fresh wallets overnight.
+            Because we classify x402 by joining against the facilitator set rather
+            than filtering at index time, <span class="amt">1,204</span> historical
+            settlements silently became x402 on the next read — no re-indexing, no
+            gap.
+          </p>
+          <div class="etags">
+            <a href="#">+3 wallets · CDP</a>
+            <a href="#">1,204 reclassified</a>
+          </div>
+        </div>
+        <aside class="marginalia">
+          <span class="m-l">method</span>
+          Superset indexing. The ledger is immutable; interpretation is a join.
+        </aside>
+      </article>
+
+      <article class="entry pos" data-r style="animation-delay: 0.24s">
+        <div class="node"></div>
+        <div class="when"><b>09:02</b>08-01 · 2026</div>
+        <div class="body">
+          <div class="etype">Registrations · surge</div>
+          <h2>Three hundred and forty new identities before noon</h2>
+          <p>
+            A registration surge on the Identity Registry — 340 agents minted
+            ERC-8004 identities in a single morning, many pointing at the Olas
+            marketplace. Most carry no payment history yet; a directory of
+            intentions waiting to become an economy.
+          </p>
+          <div class="etags">
+            <a href="register.html">+340 agents</a>
+            <a href="#">registry · 0x8004…a432</a>
+          </div>
+        </div>
+        <aside class="marginalia">
+          <span class="m-l">obs. note</span>
+          Identity precedes commerce. The wallets will follow the names.
+        </aside>
+      </article>
+    </section>
+
+    <div class="more">
+      <a class="btn" href="#">Load earlier observations →</a>
+    </div>
+
+    <div class="wrap">
+      <footer class="foot">
+        <div>
+          The Log · a narrated record of the machine economy<br />
+          derived from classified x402 + ERC-8004 events · Base mainnet
+        </div>
+        <div class="stamp"><b>ON WATCH</b>24 / 7</div>
+      </footer>
+    </div>
+  </body>
+</html>

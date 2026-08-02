@@ -16,12 +16,12 @@
     "@observatory/shared": "workspace:*",
     "facilitators": "^0.0.10",
     "node-cron": "^4.2.1",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "tsx": "^4.19.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.10",
-    "tsx": "^4.19.0",
     "typescript": "^5.5.0",
     "vitest": "^3.2.4"
   }

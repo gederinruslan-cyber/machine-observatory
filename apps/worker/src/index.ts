@@ -6,6 +6,7 @@ import { enrichAgentRegistrations } from "./jobs/agent-registration.js";
 import { classifyCommerce } from "./jobs/commerce-class.js";
 import { reportFacilitatorCandidates } from "./jobs/facilitator-candidates.js";
 import { syncFacilitatorWallets } from "./jobs/facilitator-sync.js";
+import { generateObservations } from "./jobs/observe.js";
 import { reconcileX402Scan } from "./jobs/x402scan-reconcile.js";
 import { log } from "./log.js";
 import { migrate } from "./migrate.js";
@@ -32,6 +33,12 @@ async function runDailyJobs(): Promise<void> {
     await enrichAgentRegistrations();
   } catch (err) {
     log.error("agent-registration failed", err);
+  }
+  // Last: the feed reads the classified/agent views the jobs above refresh.
+  try {
+    await generateObservations();
+  } catch (err) {
+    log.error("observe failed", err);
   }
 }
 

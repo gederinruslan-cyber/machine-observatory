@@ -1556,3 +1556,223 @@ table.ledger tbody tr:hover td {
     display: none;
   }
 }
+
+/* ================================================================ the log */
+.log-filters {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 6px var(--edge) 20px;
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.log-f {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 8px 13px;
+  border: 1px solid var(--hairline);
+  color: var(--paper-dim);
+  text-decoration: none;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.log-f:hover {
+  color: var(--paper);
+}
+.log-f.on {
+  color: var(--phosphor);
+  border-color: rgba(140, 233, 154, 0.4);
+}
+
+.log {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 20px var(--edge) 30px;
+}
+.log-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 128px 1fr 190px;
+  gap: 28px;
+  padding: 30px 0;
+}
+/* the meridian line runs down the node column */
+.log-entry::before {
+  content: "";
+  position: absolute;
+  left: 127px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--hairline);
+}
+.log-entry:first-child::before {
+  top: 30px;
+}
+.log-entry:last-child::before {
+  bottom: auto;
+  height: 34px;
+}
+.log-when {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--paper-dim);
+  line-height: 1.6;
+  padding-top: 2px;
+}
+.log-when b {
+  display: block;
+  color: var(--paper-2);
+  font-weight: 400;
+}
+.log-node {
+  position: absolute;
+  left: 121px;
+  top: 34px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 1px solid var(--paper-dim);
+  z-index: 1;
+}
+.log-node::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--paper-dim);
+}
+.log-entry.hi .log-node {
+  border-color: var(--amber);
+}
+.log-entry.hi .log-node::after {
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+}
+.log-entry.pos .log-node {
+  border-color: var(--phosphor);
+}
+.log-entry.pos .log-node::after {
+  background: var(--phosphor);
+  box-shadow: 0 0 10px var(--phosphor);
+}
+.log-etype {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+  margin-bottom: 12px;
+}
+.log-entry.hi .log-etype {
+  color: var(--amber);
+}
+.log-entry.pos .log-etype {
+  color: var(--phosphor);
+}
+.log-body h2 {
+  font-family: var(--serif);
+  font-weight: 340;
+  font-size: clamp(23px, 3vw, 31px);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+  text-wrap: balance;
+}
+.log-body h2 em {
+  font-style: italic;
+  color: var(--amber);
+}
+.log-body p {
+  color: var(--paper-2);
+  font-size: 16px;
+  line-height: 1.55;
+  margin: 0 0 16px;
+  max-width: 58ch;
+}
+.log-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.log-tags a,
+.log-tags span {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--paper-dim);
+  border: 1px solid var(--hairline);
+  padding: 5px 10px;
+  text-decoration: none;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.log-tags a:hover {
+  color: var(--phosphor);
+  border-color: rgba(140, 233, 154, 0.4);
+}
+.log-margin {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--paper-dim);
+  border-left: 1px solid var(--hairline);
+  padding-left: 16px;
+  padding-top: 2px;
+}
+.log-ml {
+  display: block;
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--rust);
+  margin-bottom: 8px;
+}
+.log-more {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 20px var(--edge) 44px;
+}
+
+@media (max-width: 900px) {
+  .log-entry {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 26px 0 26px 26px;
+  }
+  .log-entry::before {
+    left: 6px;
+  }
+  .log-node {
+    left: 0;
+    top: 30px;
+  }
+  .log-when {
+    text-align: left;
+    display: flex;
+    gap: 8px;
+    padding-top: 0;
+  }
+  .log-when b {
+    display: inline;
+  }
+  .log-margin {
+    border-left: 0;
+    border-top: 1px solid var(--hairline);
+    padding-left: 0;
+    padding-top: 14px;
+  }
+}

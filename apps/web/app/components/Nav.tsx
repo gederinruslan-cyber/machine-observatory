@@ -1,7 +1,6 @@
 import Link from "next/link";
 
-// Shared masthead. "The log" is a placeholder (the feed capability isn't built);
-// it renders as a disabled "soon" chip rather than a broken link.
+// Shared masthead. "The Log" links to the narrated observation feed (/feed).
 export function Nav({ active }: { active?: "register" | "log" | "home" }) {
   return (
     <header className="nav">
@@ -15,9 +14,9 @@ export function Nav({ active }: { active?: "register" | "log" | "home" }) {
         >
           The Register
         </Link>
-        <span className="nav-soon" title="Coming soon">
-          The Log <i>soon</i>
-        </span>
+        <Link href="/feed" aria-current={active === "log" ? "page" : undefined}>
+          The Log
+        </Link>
         <Link href="/#field-guide">Field Guide</Link>
       </nav>
       <a

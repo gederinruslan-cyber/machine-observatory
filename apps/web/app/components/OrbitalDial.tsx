@@ -4,13 +4,6 @@
 // handled in globals.css.
 import type { ReactNode } from "react";
 
-interface DialLabels {
-  top?: string;
-  bottom?: string;
-  left?: string;
-  right?: string;
-}
-
 export interface OrbitalMoon {
   label: string;
 }
@@ -18,40 +11,67 @@ export interface OrbitalMoon {
 const V = 400;
 const C = V / 2;
 
-function moonPositions(n: number): { x: number; y: number }[] {
-  if (n === 0) return [];
-  const r = 150;
-  return Array.from({ length: n }, (_, i) => {
-    const a = (-90 + (360 / n) * i) * (Math.PI / 180);
-    return { x: C + r * Math.cos(a), y: C + r * Math.sin(a) };
+interface Placed extends OrbitalMoon {
+  x: number;
+  y: number;
+  right: boolean;
+}
+
+// Evenly place moons on a ring of radius R, starting at startDeg.
+function onRing(items: OrbitalMoon[], R: number, startDeg: number): Placed[] {
+  const n = items.length;
+  return items.map((m, i) => {
+    const a = ((startDeg + (360 / n) * i) * Math.PI) / 180;
+    return {
+      ...m,
+      x: C + R * Math.cos(a),
+      y: C + R * Math.sin(a),
+      right: Math.cos(a) >= -0.01,
+    };
   });
 }
 
+function Moon({ m }: { m: Placed }) {
+  return (
+    <g className="od-moon" transform={`translate(${m.x} ${m.y})`}>
+      <circle className="halo" r={15} />
+      <circle r={7} />
+      <text x={m.right ? 12 : -12} y={4} textAnchor={m.right ? "start" : "end"}>
+        {m.label}
+      </text>
+    </g>
+  );
+}
+
+// Agent service-constellation — matches design/agent-dossier.html: two rings
+// (inner + outer) of counter-rotating "moons", a phosphor dashed mid-ring, and
+// an amber core. Reduced-motion handled in globals.css.
 export function OrbitalDial({
   moons = [],
   coreLabel,
-  dialLabels,
   className = "",
   caption,
 }: {
   moons?: OrbitalMoon[];
   coreLabel?: string;
-  dialLabels?: DialLabels;
   className?: string;
   caption?: ReactNode;
 }) {
-  const pos = moonPositions(moons.length);
+  const half = Math.ceil(moons.length / 2);
+  const inner = onRing(moons.slice(0, half), 72, 0); // starts at the right
+  const outer = onRing(moons.slice(half), 168, -90); // starts at the top
+
   return (
     <figure className={`orbital ${className}`}>
       <svg
         viewBox={`0 0 ${V} ${V}`}
         role="img"
-        aria-label="Observatory orbital dial"
+        aria-label="Agent service constellation"
       >
         <defs>
           <radialGradient id="od-core" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#e2a65c" stopOpacity="0.5" />
-            <stop offset="60%" stopColor="#0b0f16" stopOpacity="1" />
+            <stop offset="0%" stopColor="#e2a65c" stopOpacity="0.55" />
+            <stop offset="55%" stopColor="#0b0f16" stopOpacity="1" />
           </radialGradient>
           <radialGradient id="od-field" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#8ce99a" stopOpacity="0.1" />
@@ -60,89 +80,42 @@ export function OrbitalDial({
         </defs>
 
         <circle cx={C} cy={C} r={196} fill="url(#od-field)" />
-        <circle
-          className="od-ring bezel"
-          cx={C}
-          cy={C}
-          r={192}
-          strokeDasharray="1.5 10.5"
-        />
-        <circle className="od-ring" cx={C} cy={C} r={168} />
-        <circle className="od-ring dash" cx={C} cy={C} r={150} />
         <circle className="od-ring" cx={C} cy={C} r={72} />
-
-        {dialLabels && (
-          <g className="od-dial">
-            {dialLabels.top && (
-              <text x={C} y={16} textAnchor="middle">
-                {dialLabels.top}
-              </text>
-            )}
-            {dialLabels.bottom && (
-              <text x={C} y={392} textAnchor="middle">
-                {dialLabels.bottom}
-              </text>
-            )}
-            {dialLabels.right && (
-              <text x={388} y={C + 4} textAnchor="end" className="am">
-                {dialLabels.right}
-              </text>
-            )}
-            {dialLabels.left && (
-              <text x={12} y={C + 4} textAnchor="start">
-                {dialLabels.left}
-              </text>
-            )}
-          </g>
-        )}
+        <circle className="od-ring dash" cx={C} cy={C} r={120} />
+        <circle className="od-ring" cx={C} cy={C} r={168} />
 
         <g className="od-sweep">
-          <line x1={C} y1={C} x2={C} y2={40} className="od-sweep-line" />
+          <line x1={C} y1={C} x2={C} y2={32} className="od-sweep-line" />
         </g>
 
-        {pos.length > 0 && (
+        {inner.length > 0 && (
           <g className="spin">
-            {pos.map((p, i) => (
-              <g
-                className="od-moon"
-                key={i}
-                transform={`translate(${p.x} ${p.y})`}
-              >
-                <circle className="halo" r={15} />
-                <circle r={7} />
-                <text x={12} y={4}>
-                  {moons[i]!.label}
-                </text>
-              </g>
+            {inner.map((m, i) => (
+              <Moon key={`i${i}`} m={m} />
+            ))}
+          </g>
+        )}
+        {outer.length > 0 && (
+          <g className="spin rev">
+            {outer.map((m, i) => (
+              <Moon key={`o${i}`} m={m} />
             ))}
           </g>
         )}
 
         <g className="od-core-node">
-          <circle cx={C} cy={C} r={44} fill="url(#od-core)" />
-          <circle className="od-core-ring" cx={C} cy={C} r={30} />
-          {coreLabel ? (
+          <circle
+            cx={C}
+            cy={C}
+            r={30}
+            fill="url(#od-core)"
+            stroke="var(--amber)"
+            strokeWidth={1.4}
+          />
+          {coreLabel && (
             <text x={C} y={C + 5} textAnchor="middle" className="od-core-label">
               {coreLabel}
             </text>
-          ) : (
-            <>
-              <line
-                x1={C}
-                y1={C - 16}
-                x2={C}
-                y2={C + 16}
-                className="od-cross"
-              />
-              <line
-                x1={C - 16}
-                y1={C}
-                x2={C + 16}
-                y2={C}
-                className="od-cross"
-              />
-              <circle cx={C} cy={C} r={4.5} fill="var(--amber)" />
-            </>
           )}
         </g>
       </svg>

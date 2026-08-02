@@ -1,0 +1,115 @@
+# Production topology (architecture spec: "Cost and hosting envelope" — single
+# EU root server, Postgres colocated with the indexer, Cloudflare frontend).
+# Host-agnostic: runs on any Docker host. Host-specific provisioning/backup lives
+# in docs/deploy/hetzner.md. The Next.js frontend is NOT here — it ships to
+# Cloudflare via OpenNext.
+#
+#   cp .env.prod.example .env   # then fill in real values
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Only `caddy` publishes host ports (80/443). Postgres and the app services are
+# reachable on the internal network only.
+
+name: observatory
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: observatory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: observatory
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Creates the worker-owned `enrichment` schema on first init.
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U observatory"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+    # No `ports:` — Postgres is never exposed off the box.
+
+  indexer:
+    build:
+      context: .
+      dockerfile: apps/indexer/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Indexer WRITES chain-fact schemas (architecture: "Single source of chain facts").
+      DATABASE_URL: postgresql://observatory:${POSTGRES_PASSWORD}@postgres:5432/observatory
+      # Ponder's `start` requires an explicit schema; `public` matches the worker's
+      # SETTLEMENTS_TABLE and the views that read public.settlements.
+      DATABASE_SCHEMA: ${PONDER_DATABASE_SCHEMA:-public}
+      PONDER_RPC_URL_8453: ${PONDER_RPC_URL_8453:?set the Base RPC URL in .env}
+    networks: [internal]
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Worker WRITES the `enrichment`/`views` schemas + applies migrations on startup.
+      DATABASE_URL: postgresql://observatory:${POSTGRES_PASSWORD}@postgres:5432/observatory
+      SETTLEMENTS_TABLE: public.settlements
+      HYPERSYNC_URL: ${HYPERSYNC_URL:-https://base.hypersync.xyz}
+      IPFS_GATEWAY: ${IPFS_GATEWAY:-https://ipfs.io/ipfs/}
+      X402SCAN_TOTAL_URL: ${X402SCAN_TOTAL_URL:-}
+    networks: [internal]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # API is READ-ONLY over the views schema (its pool sets read-only sessions).
+      DATABASE_URL: postgresql://observatory:${POSTGRES_PASSWORD}@postgres:5432/observatory
+      PORT: "3001"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [internal]
+    # No `ports:` — reached only through caddy.
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_PUBLIC_HOST: ${API_PUBLIC_HOST:?set the public API hostname in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:

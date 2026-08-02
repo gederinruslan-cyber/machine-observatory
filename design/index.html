@@ -3,7 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Machine Observatory — the field journal of the machine economy</title>
+    <title>
+      Machine Observatory — the field journal of the machine economy
+    </title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -409,7 +411,11 @@
 
       <!-- the observatory dial -->
       <figure class="hero-orbit" data-r style="animation-delay: 0.36s">
-        <svg viewBox="0 0 500 500" role="img" aria-label="Observatory instrument dial">
+        <svg
+          viewBox="0 0 500 500"
+          role="img"
+          aria-label="Observatory instrument dial"
+        >
           <defs>
             <radialGradient id="g" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="#8ce99a" stop-opacity="0.10" />
@@ -424,20 +430,65 @@
           <circle cx="250" cy="250" r="250" fill="url(#g)" />
 
           <!-- gauge bezel + rings -->
-          <circle cx="250" cy="250" r="244" fill="none" stroke="rgba(233,226,208,0.16)" stroke-width="1" stroke-dasharray="1.5 10.5" />
-          <circle cx="250" cy="250" r="210" fill="none" stroke="var(--hairline)" />
-          <circle cx="250" cy="250" r="150" fill="none" stroke="rgba(140,233,154,0.24)" stroke-dasharray="2 8" />
-          <circle cx="250" cy="250" r="88" fill="none" stroke="var(--hairline)" />
+          <circle
+            cx="250"
+            cy="250"
+            r="244"
+            fill="none"
+            stroke="rgba(233,226,208,0.16)"
+            stroke-width="1"
+            stroke-dasharray="1.5 10.5"
+          />
+          <circle
+            cx="250"
+            cy="250"
+            r="210"
+            fill="none"
+            stroke="var(--hairline)"
+          />
+          <circle
+            cx="250"
+            cy="250"
+            r="150"
+            fill="none"
+            stroke="rgba(140,233,154,0.24)"
+            stroke-dasharray="2 8"
+          />
+          <circle
+            cx="250"
+            cy="250"
+            r="88"
+            fill="none"
+            stroke="var(--hairline)"
+          />
 
           <!-- static instrument labels -->
           <text class="dial" x="250" y="20" text-anchor="middle">X · 402</text>
-          <text class="dial" x="250" y="490" text-anchor="middle">ERC · 8004</text>
-          <text class="dial am" x="486" y="254" text-anchor="end" fill="var(--amber)">BASE</text>
+          <text class="dial" x="250" y="490" text-anchor="middle">
+            ERC · 8004
+          </text>
+          <text
+            class="dial am"
+            x="486"
+            y="254"
+            text-anchor="end"
+            fill="var(--amber)"
+          >
+            BASE
+          </text>
           <text class="dial" x="14" y="254" text-anchor="start">USDC</text>
 
           <!-- radar sweep -->
           <g class="sweep">
-            <line x1="250" y1="250" x2="250" y2="40" stroke="#8ce99a" stroke-width="1" opacity="0.22" />
+            <line
+              x1="250"
+              y1="250"
+              x2="250"
+              y2="40"
+              stroke="#8ce99a"
+              stroke-width="1"
+              opacity="0.22"
+            />
           </g>
 
           <!-- orbiting bodies -->
@@ -456,9 +507,30 @@
           <!-- core = the observatory -->
           <g class="core-node">
             <circle cx="250" cy="250" r="44" fill="url(#coreG)" />
-            <circle cx="250" cy="250" r="30" fill="none" stroke="var(--amber)" stroke-width="1.3" />
-            <line x1="250" y1="234" x2="250" y2="266" stroke="rgba(226,166,92,0.55)" stroke-width="1" />
-            <line x1="234" y1="250" x2="266" y2="250" stroke="rgba(226,166,92,0.55)" stroke-width="1" />
+            <circle
+              cx="250"
+              cy="250"
+              r="30"
+              fill="none"
+              stroke="var(--amber)"
+              stroke-width="1.3"
+            />
+            <line
+              x1="250"
+              y1="234"
+              x2="250"
+              y2="266"
+              stroke="rgba(226,166,92,0.55)"
+              stroke-width="1"
+            />
+            <line
+              x1="234"
+              y1="250"
+              x2="266"
+              y2="250"
+              stroke="rgba(226,166,92,0.55)"
+              stroke-width="1"
+            />
             <circle cx="250" cy="250" r="4.5" fill="var(--amber)" />
           </g>
         </svg>
@@ -470,15 +542,21 @@
       <div class="grid">
         <div class="inst live">
           <span class="n">1,496</span>
-          <span class="l"><span class="pulse"></span>x402 payments observed</span>
+          <span class="l"
+            ><span class="pulse"></span>x402 payments observed</span
+          >
         </div>
         <div class="inst">
-          <span class="n"><span class="cur">$</span>61.5<span class="cur">k</span></span>
+          <span class="n"
+            ><span class="cur">$</span>61.5<span class="cur">k</span></span
+          >
           <span class="l">USDC settled via x402</span>
         </div>
         <div class="inst live">
           <span class="n">60,221</span>
-          <span class="l"><span class="pulse"></span>ERC-8004 agents catalogued</span>
+          <span class="l"
+            ><span class="pulse"></span>ERC-8004 agents catalogued</span
+          >
         </div>
         <div class="inst">
           <span class="n">32</span>
@@ -500,12 +578,13 @@
           <p>
             HTTP reserved status 402 for a reason. Under x402, an agent pays a
             few cents of USDC per API call — settled on Base by a facilitator.
-            We index every settlement and separate real commerce from wash loops.
+            We index every settlement and separate real commerce from wash
+            loops.
           </p>
-          <div class="diagram">agent ──<i>402 pay</i>──▶ service
-      │
-      └─ facilitator ──<b>USDC</b>──▶ seller
-                         <b>settled on Base</b></div>
+          <div class="diagram">
+            agent ──<i>402 pay</i>──▶ service │ └─ facilitator ──<b>USDC</b>──▶
+            seller <b>settled on Base</b>
+          </div>
         </div>
         <div class="col" data-r style="animation-delay: 0.18s">
           <div class="tag">ERC-8004 · identity</div>
@@ -515,9 +594,10 @@
             with a registration file, a reserved payment wallet, and reputation.
             We join that identity to its payment behaviour — the dossier.
           </p>
-          <div class="diagram">identity ─┬─ <b>agentWallet</b>  ⟷ x402 seller
-          ├─ registration <i>(name, services)</i>
-          └─ reputation  <i>(feedback)</i></div>
+          <div class="diagram">
+            identity ─┬─ <b>agentWallet</b> ⟷ x402 seller ├─ registration
+            <i>(name, services)</i> └─ reputation <i>(feedback)</i>
+          </div>
         </div>
       </div>
     </section>
@@ -530,8 +610,8 @@
           <span class="when">08-02 · 03:14</span>
           <span class="txt"
             ><span class="sev hi"></span>A new agent,
-            <a class="who" href="agent-dossier.html">ClawNews</a>, broke into the
-            top-50 earners within 36 hours of registration.</span
+            <a class="who" href="agent-dossier.html">ClawNews</a>, broke into
+            the top-50 earners within 36 hours of registration.</span
           >
         </div>
         <div class="row" data-r style="animation-delay: 0.12s">
@@ -545,8 +625,8 @@
         <div class="row" data-r style="animation-delay: 0.18s">
           <span class="when">08-01 · 14:55</span>
           <span class="txt"
-            ><span class="sev hi"></span>A suspected wash loop formed between four
-            addresses — flagged, excluded from real-commerce totals.</span
+            ><span class="sev hi"></span>A suspected wash loop formed between
+            four addresses — flagged, excluded from real-commerce totals.</span
           >
         </div>
         <div style="margin-top: 26px">

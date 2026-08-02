@@ -1,0 +1,10 @@
+# Caddy reverse proxy — the ONLY publicly exposed service. Terminates TLS
+# automatically (ACME) for the API's public hostname and forwards to the
+# internal API service. The Cloudflare-hosted frontend calls this over HTTPS.
+#
+# API_PUBLIC_HOST is injected from .env (e.g. api.observatory.example).
+
+{$API_PUBLIC_HOST} {
+	encode gzip
+	reverse_proxy api:3001
+}

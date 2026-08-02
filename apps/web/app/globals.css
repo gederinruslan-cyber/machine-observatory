@@ -1435,6 +1435,22 @@ table.ledger tbody tr:hover td {
   margin-top: 8px;
   display: block;
 }
+.bar {
+  height: 3px;
+  margin-top: 12px;
+  background: var(--hairline);
+  position: relative;
+}
+.bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--phosphor);
+  box-shadow: 0 0 10px var(--phosphor-deep);
+}
+.bar.spend > i {
+  background: var(--rust);
+  box-shadow: none;
+}
 .svc {
   list-style: none;
   padding: 0;

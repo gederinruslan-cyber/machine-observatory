@@ -62,6 +62,13 @@ export default async function AgentProfilePage({
     .slice(0, 5)
     .map((s) => ({ label: (s.name ?? "svc").slice(0, 8) }));
 
+  // Telemetry bars fill proportionally to earning vs spend (both 0 → empty).
+  const earnV = Number(act.earningVolumeUsd);
+  const spendV = Number(act.spendVolumeUsd);
+  const totalV = earnV + spendV;
+  const earnFill = totalV > 0 ? Math.round((earnV / totalV) * 100) : 0;
+  const spendFill = totalV > 0 ? 100 - earnFill : 0;
+
   return (
     <>
       <Nav active="register" />
@@ -153,10 +160,16 @@ export default async function AgentProfilePage({
             <h2 className="section-h">x402 Telemetry</h2>
             <div className="metric earn">
               <span className="n">{usd(act.earningVolumeUsd)}</span>
+              <div className="bar">
+                <i style={{ right: `${100 - earnFill}%` }} />
+              </div>
               <span className="l">earned · {act.earningCount} settlements</span>
             </div>
             <div className="metric">
               <span className="n">{usd(act.spendVolumeUsd)}</span>
+              <div className="bar spend">
+                <i style={{ right: `${100 - spendFill}%` }} />
+              </div>
               <span className="l">spent · {act.spendCount} settlements</span>
             </div>
           </div>

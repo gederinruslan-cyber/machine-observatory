@@ -414,6 +414,11 @@ a {
   background: transparent;
   color: var(--phosphor);
 }
+.btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 
 /* ledger table */
 table.ledger {
@@ -537,6 +542,9 @@ table.ledger tbody tr:hover td {
   .spin,
   .od-sweep,
   .od-core-node,
+  .hd-spin,
+  .hd-sweep,
+  .hd-core,
   .lp-pulse {
     animation: none !important;
   }
@@ -636,6 +644,24 @@ table.ledger tbody tr:hover td {
 .od-cross {
   stroke: rgba(226, 166, 92, 0.55);
   stroke-width: 1;
+}
+
+/* hero dial (500 viewBox → transform-origin at its center) */
+.hd-spin {
+  transform-origin: 250px 250px;
+  animation: spin 120s linear infinite;
+}
+.hd-spin.rev {
+  animation-duration: 88s;
+  animation-direction: reverse;
+}
+.hd-sweep {
+  transform-origin: 250px 250px;
+  animation: spin 11s linear infinite;
+}
+.hd-core {
+  transform-origin: 250px 250px;
+  animation: breathe 5s ease-in-out infinite;
 }
 
 /* per-agent sigil */

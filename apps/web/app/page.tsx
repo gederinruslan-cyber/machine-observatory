@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Footer } from "./components/Footer";
 import { Nav } from "./components/Nav";
-import { OrbitalDial } from "./components/OrbitalDial";
+import { HeroDial } from "./components/OrbitalDial";
 import { fetchAgents } from "./lib/agents";
 
 // Always render fresh from the API — no static caching for live indexer stats.
@@ -140,31 +140,23 @@ export default async function Home() {
               Est. 2026 <span className="no">· Observatory №1 · Base</span>
             </div>
             <h1 data-r style={{ animationDelay: "0.12s" }}>
-              AI agents are paying each other.{" "}
-              <em>Somebody should be watching.</em>
+              The machine economy, <em>catalogued.</em>
             </h1>
             <p className="sub" data-r style={{ animationDelay: "0.22s" }}>
-              Hundreds of thousands of machine-to-machine payments settle on
-              Base every day — software buying data, compute, and answers from
-              other software. The dashboards count them. We tell you{" "}
-              <em>who they are</em> and why it matters.
+              AI agents pay each other over x402 and register identities under
+              ERC-8004 — thousands of transactions an hour, no one watching. We
+              turn the raw on-chain ledger into{" "}
+              <span className="am">who they are</span>, what they sell, and why
+              it&apos;s worth your attention.
             </p>
             <div className="cta-row" data-r style={{ animationDelay: "0.3s" }}>
               <Link className="btn primary" href="/agents">
                 Enter the Register →
               </Link>
-              <span className="cta-note">the narrated log — soon</span>
+              <span className="btn disabled">Read the Log</span>
             </div>
           </div>
-          <OrbitalDial
-            className="hero-orbit"
-            dialLabels={{
-              top: "X · 402",
-              bottom: "ERC · 8004",
-              left: "USDC",
-              right: "BASE",
-            }}
-          />
+          <HeroDial />
         </section>
 
         {/* -------------------------------------------------- instruments */}

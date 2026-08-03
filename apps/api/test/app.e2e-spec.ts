@@ -16,6 +16,7 @@ import {
   vAgents,
   vAgentStats,
   vCommerceBreakdown,
+  vFeed,
   vStats,
 } from "../src/db/schema";
 import { atomicToUsd } from "../src/usd";
@@ -62,6 +63,7 @@ interface Routes {
   agentReg?: unknown[];
   agentActivity?: unknown[];
   agentPayments?: unknown[];
+  feed?: unknown[];
 }
 
 /** A thenable that is also chainable: the agents service calls
@@ -89,6 +91,7 @@ function dbStub(r: Routes) {
     [vAgentRegistration, r.agentReg ?? []],
     [vAgentActivity, r.agentActivity ?? []],
     [vAgentPayments, r.agentPayments ?? []],
+    [vFeed, r.feed ?? []],
   ]);
   return {
     select: () => ({ from: (table: unknown) => query(map.get(table) ?? []) }),
@@ -385,6 +388,80 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
   });
 });
 
+describe("Feed API e2e (mocked drizzle provider)", () => {
+  const FEED_ROW = {
+    kind: "newcomer",
+    severity: "pos",
+    title: "ClawNews breaks into the earners",
+    body: "ClawNews has cleared $128.45 across 41 x402 settlements…",
+    occurredAt: new Date("2026-08-02T03:14:00.000Z"),
+    refs: { agentId: "1", earningUsd: "$128.45", settlements: 41 },
+  };
+
+  it("GET /feed returns items with ISO timestamps and applied meta", async () => {
+    const app = await createApp({ feed: [FEED_ROW] });
+    try {
+      const res = await http(app).get("/feed").expect(200);
+      expect(res.body).toEqual({
+        items: [
+          {
+            kind: "newcomer",
+            severity: "pos",
+            title: "ClawNews breaks into the earners",
+            body: "ClawNews has cleared $128.45 across 41 x402 settlements…",
+            occurredAt: "2026-08-02T03:14:00.000Z",
+            refs: { agentId: "1", earningUsd: "$128.45", settlements: 41 },
+          },
+        ],
+        limit: 50,
+        offset: 0,
+        kind: null,
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /feed?kind= applies the filter to the response meta", async () => {
+    const app = await createApp({ feed: [] });
+    try {
+      const res = await http(app)
+        .get("/feed?kind=anomaly&offset=5")
+        .expect(200);
+      const body = res.body as {
+        items: unknown[];
+        kind: string;
+        offset: number;
+      };
+      expect(body.kind).toBe("anomaly");
+      expect(body.offset).toBe(5);
+      expect(body.items).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /feed clamps limit to the maximum", async () => {
+    const app = await createApp({ feed: [] });
+    try {
+      const res = await http(app).get("/feed?limit=500").expect(200);
+      expect((res.body as { limit: number }).limit).toBe(100);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /feed returns an empty feed when the view has no rows", async () => {
+    const app = await createApp({});
+    try {
+      const res = await http(app).get("/feed").expect(200);
+      expect(res.body).toEqual({ items: [], limit: 50, offset: 0, kind: null });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 const runIntegration =
   process.env.TEST_INTEGRATION === "1" && !!process.env.DATABASE_URL;
 
@@ -480,5 +557,42 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
       expect(Array.isArray(p.recentSettlements)).toBe(true);
     }
     await http(app).get("/agents/999999999").expect(404);
+  });
+
+  it("GET /feed returns newest-first observations from the views schema", async () => {
+    const res = await http(app).get("/feed?limit=5").expect(200);
+    const body = res.body as {
+      items: { kind: string; severity: string; occurredAt: string }[];
+      limit: number;
+      offset: number;
+      kind: string | null;
+    };
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(body.limit).toBe(5);
+    expect(body.items.length).toBeGreaterThan(0); // CI seeds observation rows
+    const times = body.items.map((i) => Date.parse(i.occurredAt));
+    for (let i = 1; i < times.length; i += 1) {
+      expect(times[i - 1] ?? 0).toBeGreaterThanOrEqual(times[i] ?? 0); // newest first
+    }
+    for (const item of body.items) {
+      expect(["registration", "newcomer", "earnings", "anomaly"]).toContain(
+        item.kind,
+      );
+      expect(["hi", "pos", "note"]).toContain(item.severity);
+    }
+  });
+
+  it("GET /feed?kind= filters to a single kind", async () => {
+    const res = await http(app)
+      .get("/feed?kind=registration&limit=10")
+      .expect(200);
+    const body = res.body as {
+      items: { kind: string }[];
+      kind: string | null;
+    };
+    expect(body.kind).toBe("registration");
+    for (const item of body.items) {
+      expect(item.kind).toBe("registration");
+    }
   });
 });

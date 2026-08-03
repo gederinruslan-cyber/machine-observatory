@@ -4,6 +4,7 @@ import { Footer } from "./components/Footer";
 import { Nav } from "./components/Nav";
 import { HeroDial } from "./components/OrbitalDial";
 import { fetchAgents } from "./lib/agents";
+import { fetchFeed } from "./lib/feed";
 
 // Always render fresh from the API — no static caching for live indexer stats.
 export const dynamic = "force-dynamic";
@@ -97,37 +98,14 @@ const CHRONICLE = [
   },
 ] as const;
 
-// Field notes sampled and paraphrased from the observatory's index — labeled as
-// samples, not a live feed (honest-data requirement).
-const OBSERVATIONS = [
-  {
-    tag: "settlement",
-    sev: "",
-    text: "agent 0x2b4e…338c paid $0.0042 to a data endpoint — its 312th purchase from the same seller today",
-  },
-  {
-    tag: "pattern",
-    sev: "hi",
-    text: "one buyer, one seller, 5,400 micro-payments in 13 minutes — a machine on a subscription it wrote itself",
-  },
-  {
-    tag: "identity",
-    sev: "",
-    text: "ERC-8004 agent #23175 registered as an x402 facilitator — an agent that settles other agents' bills",
-  },
-  {
-    tag: "anomaly",
-    sev: "hi",
-    text: "a sender routes settlements through a proxy — calldata unreadable, receipts tell the truth",
-  },
-] as const;
-
 export default async function Home() {
-  const [stats, top] = await Promise.all([
+  const [stats, top, feed] = await Promise.all([
     fetchStats(),
     fetchAgents("earnings", 1),
+    fetchFeed({ limit: 4 }),
   ]);
   const specimen = top?.agents[0] ?? null;
+  const observations = feed?.items ?? [];
 
   return (
     <>
@@ -153,7 +131,9 @@ export default async function Home() {
               <Link className="btn primary" href="/agents">
                 Enter the Register →
               </Link>
-              <span className="btn disabled">Read the Log</span>
+              <Link className="btn" href="/feed">
+                Read the Log
+              </Link>
             </div>
           </div>
           <HeroDial />
@@ -329,19 +309,34 @@ export default async function Home() {
         <section className="lower">
           <div className="obs">
             <div className="section-h">Latest observations</div>
-            {OBSERVATIONS.map((o) => (
-              <div className="row" key={o.text}>
-                <span className="otag">{o.tag}</span>
-                <span className="otext">
-                  <span className={`sev ${o.sev}`} aria-hidden />
-                  {o.text}
-                </span>
-              </div>
-            ))}
-            <p className="obs-note">
-              Field notes sampled from the index — labeled as samples, not a
-              live feed. The narrated log is on the bench.
-            </p>
+            {observations.length > 0 ? (
+              <>
+                {observations.map((o) => (
+                  <Link className="row" href="/feed" key={o.title}>
+                    <span className="otag">{o.kind}</span>
+                    <span className="otext">
+                      <span className={`sev ${o.severity}`} aria-hidden />
+                      {o.title}
+                    </span>
+                  </Link>
+                ))}
+                <p className="obs-note">
+                  Generated from the classified x402 + ERC-8004 index — a
+                  record, not a live feed.{" "}
+                  <Link href="/feed">Read the full log →</Link>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="dim">
+                  The log is calibrating — narrated observations appear here
+                  once the index has enough to say.
+                </p>
+                <p className="obs-note">
+                  <Link href="/feed">Open the log →</Link>
+                </p>
+              </>
+            )}
           </div>
 
           <aside className="featured">

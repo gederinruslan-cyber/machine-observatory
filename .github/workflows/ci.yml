@@ -89,5 +89,7 @@ jobs:
           done
           # Enrichment rows depend on tables the migrations create — apply after.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-agents-enrichment.sql
+          # Observation rows for the feed lane (table created by migration 014).
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-observations.sql
       - name: Integration tests (real DATABASE_URL)
         run: pnpm test:integration

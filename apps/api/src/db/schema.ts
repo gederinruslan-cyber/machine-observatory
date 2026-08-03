@@ -5,6 +5,7 @@ import {
   numeric,
   pgSchema,
   text,
+  timestamp,
 } from "drizzle-orm/pg-core";
 
 // The API reads only the stable `views` schema (architecture spec: "API decoupled
@@ -92,6 +93,18 @@ export const vAgentActivity = views.table("v_agent_activity", {
   earningVolume: numeric("earning_volume"),
   spendCount: bigint("spend_count", { mode: "number" }),
   spendVolume: numeric("spend_volume"),
+});
+
+// Narrated observation feed (feed spec: "Feed view and read-only API endpoint").
+// The API reads this view only — never enrichment.observations directly. occurred_at
+// is the event's real time; refs is a jsonb of related entity ids.
+export const vFeed = views.table("v_feed", {
+  kind: text("kind"),
+  severity: text("severity"),
+  title: text("title"),
+  body: text("body"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }),
+  refs: jsonb("refs"),
 });
 
 // Per-settlement attribution (profile recent-activity list).

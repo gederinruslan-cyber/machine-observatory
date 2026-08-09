@@ -37,11 +37,15 @@ describe.skipIf(!runIntegration)("v_settlements archive/live seam", () => {
       expect(live.rows.length).toBe(1);
       const overlapId = live.rows[0]!.id;
 
+      // DO NOTHING: on a DB whose archive is already seeded (production-shaped,
+      // or after a local reality-sensor run) the overlap id may legitimately
+      // exist — the dedup assertions below hold either way.
       const insert = `
         INSERT INTO archive.payments_archive
           (id, chain_id, tx_hash, log_index, block_number, block_timestamp,
            tx_from, authorizer, nonce, decode_source, confidence)
-        VALUES ($1,'eip155:8453',$2,$3,$4,$5,'0xfac','0xauth','0xnonce','receipt','confirmed')`;
+        VALUES ($1,'eip155:8453',$2,$3,$4,$5,'0xfac','0xauth','0xnonce','receipt','confirmed')
+        ON CONFLICT (id) DO NOTHING`;
 
       // (a) Archive row duplicating a live settlement — same identity.
       await client.query(insert, [overlapId, "0xdup", 0, 1, 1]);

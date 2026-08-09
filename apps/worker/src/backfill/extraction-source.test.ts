@@ -68,8 +68,9 @@ describe("mapToArchiveRow", () => {
       txFrom: "0x323ae8934f15f8b75c0231364fb8b4afe870a4f2", // lowercased
       authorizer: AUTHORIZER,
       nonce: NONCE,
-      buyer: "0x725a6871423596Fd5A6E3e92F49dB97978Dd9b59",
-      seller: "0x7DBB4bdCfE614398D1a68ecc219F15280d0959E0",
+      // Lowercased to match Ponder's t.hex() normalization on live rows.
+      buyer: "0x725a6871423596fd5a6e3e92f49db97978dd9b59",
+      seller: "0x7dbb4bdcfe614398d1a68ecc219f15280d0959e0",
       amount: "246443133",
       decodeSource: "calldata",
       confidence: "confirmed",

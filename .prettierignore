@@ -9,5 +9,7 @@ dist/
 generated/
 pnpm-lock.yaml
 apps/indexer/ponder-env.d.ts
+# Captured chain-data fixture (reality-sensor golden range) — an artifact, not code.
+apps/worker/fixtures/reality-sensor/golden-range.json
 apps/web/next-env.d.ts
 apps/web/cloudflare-env.d.ts

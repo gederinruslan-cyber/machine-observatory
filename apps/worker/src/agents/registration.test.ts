@@ -4,6 +4,7 @@ import {
   fetchRegistration,
   parseDataUri,
   parseRegistration,
+  probeRegistration,
   resolveFetchUrl,
 } from "./registration.js";
 
@@ -124,5 +125,71 @@ describe("fetchRegistration", () => {
     ).toBeNull();
 
     expect(await fetchRegistration("ftp://nope")).toBeNull();
+  });
+});
+
+describe("probeRegistration", () => {
+  const asFetch = (fn: unknown) => fn as typeof fetch;
+
+  it("categorizes success as ok with parsed fields", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve('{"name":"Alive"}'),
+    });
+    const result = await probeRegistration("https://x/reg.json", {
+      fetchImpl: asFetch(fetchImpl),
+    });
+    expect(result).toMatchObject({ outcome: "ok" });
+    expect(result.outcome === "ok" && result.fields.name).toBe("Alive");
+  });
+
+  it("categorizes network errors and HTTP failures as unreachable with status", async () => {
+    const boom = vi.fn().mockRejectedValue(new Error("timeout"));
+    expect(
+      await probeRegistration("https://x", { fetchImpl: asFetch(boom) }),
+    ).toEqual({ outcome: "unreachable", httpStatus: null });
+
+    const gone = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    expect(
+      await probeRegistration("https://x", { fetchImpl: asFetch(gone) }),
+    ).toEqual({ outcome: "unreachable", httpStatus: 404 });
+  });
+
+  it("categorizes bad payloads, oversize, bad data: URIs, and bad schemes as invalid", async () => {
+    const notJson = vi.fn().mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve("<html>"),
+    });
+    expect(
+      await probeRegistration("https://x", { fetchImpl: asFetch(notJson) }),
+    ).toEqual({ outcome: "invalid" });
+
+    const huge = vi.fn().mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve("x".repeat(1000)),
+    });
+    expect(
+      await probeRegistration("https://x", {
+        fetchImpl: asFetch(huge),
+        maxBytes: 100,
+      }),
+    ).toEqual({ outcome: "invalid" });
+
+    expect(await probeRegistration("data:application/json,{bad")).toEqual({
+      outcome: "invalid",
+    });
+    expect(await probeRegistration("ftp://nope")).toEqual({
+      outcome: "invalid",
+    });
+  });
+
+  it("decodes data: URIs inline as ok without any fetch", async () => {
+    const fetchImpl = vi.fn();
+    const result = await probeRegistration(
+      'data:application/json,{"name":"Inline"}',
+      { fetchImpl: asFetch(fetchImpl) },
+    );
+    expect(result.outcome).toBe("ok");
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

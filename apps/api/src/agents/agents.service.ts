@@ -1,10 +1,16 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { asc, desc, eq } from "drizzle-orm";
 
 import { DB, type Db } from "../db/db.module";
 import {
   vAgentActivity,
   vAgentList,
+  vAgentLiveness,
   vAgentPayments,
   vAgentRegistration,
   vAgents,
@@ -22,6 +28,17 @@ const RECENT_LIMIT = 25;
 
 export type AgentSort = "earnings" | "recent";
 
+export const LIVENESS_TIERS = [
+  "earning",
+  "reachable",
+  "registered-only",
+  "inert",
+] as const;
+export type LivenessTier = (typeof LIVENESS_TIERS)[number];
+
+const isTier = (t: string): t is LivenessTier =>
+  (LIVENESS_TIERS as readonly string[]).includes(t);
+
 @Injectable()
 export class AgentsService {
   constructor(@Inject(DB) private readonly db: Db) {}
@@ -30,10 +47,16 @@ export class AgentsService {
     limit?: number;
     offset?: number;
     sort?: AgentSort;
+    tier?: string;
   }): Promise<AgentListDto> {
     const limit = Math.min(Math.max(opts.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
     const offset = Math.max(opts.offset ?? 0, 0);
     const sort: AgentSort = opts.sort === "recent" ? "recent" : "earnings";
+    if (opts.tier !== undefined && !isTier(opts.tier)) {
+      throw new BadRequestException(
+        `unknown tier "${opts.tier}" — expected one of ${LIVENESS_TIERS.join(", ")}`,
+      );
+    }
 
     // Deterministic order: primary sort key desc, tie-broken by agent_id asc.
     const orderBy =
@@ -41,25 +64,37 @@ export class AgentsService {
         ? [desc(vAgentList.createdBlock), asc(vAgentList.agentId)]
         : [desc(vAgentList.earningVolume), asc(vAgentList.agentId)];
 
-    const rows = await this.db
-      .select()
+    // Liveness joins in (still views-only reads); tier filter applies pre-page.
+    const base = this.db
+      .select({ list: vAgentList, tier: vAgentLiveness.tier })
       .from(vAgentList)
+      .leftJoin(
+        vAgentLiveness,
+        eq(vAgentLiveness.agentKey, vAgentList.agentKey),
+      );
+    const rows = await (
+      opts.tier === undefined
+        ? base
+        : base.where(eq(vAgentLiveness.tier, opts.tier))
+    )
       .orderBy(...orderBy)
       .limit(limit)
       .offset(offset);
 
     return {
-      agents: rows.map((r) => ({
+      agents: rows.map(({ list: r, tier }) => ({
         agentId: r.agentId ?? "0",
         name: r.name,
         agentWallet: r.agentWallet,
         active: r.active,
+        livenessTier: tier,
         earningCount: r.earningCount ?? 0,
         earningVolumeUsd: atomicToUsd(r.earningVolume ?? "0"),
       })),
       limit,
       offset,
       sort,
+      tier: opts.tier ?? null,
     };
   }
 
@@ -93,6 +128,13 @@ export class AgentsService {
       .orderBy(desc(vAgentPayments.blockTimestamp))
       .limit(RECENT_LIMIT);
 
+    const live = (
+      await this.db
+        .select()
+        .from(vAgentLiveness)
+        .where(eq(vAgentLiveness.agentKey, key))
+    )[0];
+
     return {
       agentId: identity.agentId ?? agentId,
       chainId: identity.chainId ?? "",
@@ -109,6 +151,12 @@ export class AgentsService {
           : null,
         x402Support: reg?.x402Support ?? null,
         active: reg?.active ?? null,
+      },
+      liveness: {
+        tier: live?.tier ?? null,
+        // Provenance: null when never probed (spec: "null provenance").
+        probeOutcome: live?.probeOutcome ?? null,
+        probedAt: live?.probedAt?.toISOString() ?? null,
       },
       activity: {
         earningCount: act?.earningCount ?? 0,

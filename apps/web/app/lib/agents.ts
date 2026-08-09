@@ -6,11 +6,15 @@ const API_URL =
   process.env.API_URL ??
   "http://localhost:3001";
 
+export type LivenessTier =
+  "earning" | "reachable" | "registered-only" | "inert";
+
 export interface AgentListItem {
   agentId: string;
   name: string | null;
   agentWallet: string | null;
   active: boolean | null;
+  livenessTier: LivenessTier | null;
   earningCount: number;
   earningVolumeUsd: string;
 }
@@ -20,6 +24,7 @@ export interface AgentList {
   limit: number;
   offset: number;
   sort: string;
+  tier: string | null;
 }
 
 export interface AgentService {
@@ -42,6 +47,11 @@ export interface AgentProfile {
     services: unknown[] | null;
     x402Support: boolean | null;
     active: boolean | null;
+  };
+  liveness: {
+    tier: LivenessTier | null;
+    probeOutcome: string | null;
+    probedAt: string | null;
   };
   activity: {
     earningCount: number;
@@ -74,9 +84,11 @@ export function fetchAgents(
   sort: "earnings" | "recent" = "earnings",
   limit = 50,
   offset = 0,
+  tier?: LivenessTier,
 ): Promise<AgentList | null> {
+  const tierParam = tier ? `&tier=${encodeURIComponent(tier)}` : "";
   return getJson<AgentList>(
-    `/agents?sort=${sort}&limit=${limit}&offset=${offset}`,
+    `/agents?sort=${sort}&limit=${limit}&offset=${offset}${tierParam}`,
   );
 }
 

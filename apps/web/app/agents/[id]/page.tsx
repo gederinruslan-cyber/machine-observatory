@@ -21,6 +21,7 @@ const fmtTime = (unix: string) => {
   if (!Number.isFinite(n) || n === 0) return "—";
   return new Date(n * 1000).toISOString().slice(0, 16).replace("T", " ");
 };
+const fmtIso = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
 export default async function AgentProfilePage({
   params,
@@ -110,6 +111,18 @@ export default async function AgentProfilePage({
               </span>
             </div>
             <div className="chips" data-r style={{ animationDelay: "0.28s" }}>
+              {agent.liveness.tier && (
+                <span
+                  className={`chip${
+                    agent.liveness.tier === "earning" ||
+                    agent.liveness.tier === "reachable"
+                      ? " on"
+                      : " off"
+                  }`}
+                >
+                  {agent.liveness.tier}
+                </span>
+              )}
               <span className={`chip${reg.active === false ? " off" : " on"}`}>
                 {reg.active === false ? "inactive" : "active"}
               </span>
@@ -152,6 +165,19 @@ export default async function AgentProfilePage({
               <div className="row">
                 <dt>token id</dt>
                 <dd>#{agent.agentId} · AgentIdentity</dd>
+              </div>
+              <div className="row">
+                <dt>liveness</dt>
+                <dd>
+                  {agent.liveness.tier ?? "—"}
+                  {agent.liveness.probedAt && (
+                    <span className="dim">
+                      {" "}
+                      · probed {fmtIso(agent.liveness.probedAt)} ·{" "}
+                      {agent.liveness.probeOutcome}
+                    </span>
+                  )}
+                </dd>
               </div>
             </dl>
           </div>

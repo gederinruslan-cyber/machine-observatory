@@ -95,6 +95,31 @@ export const vAgentActivity = views.table("v_agent_activity", {
   spendVolume: numeric("spend_volume"),
 });
 
+// Per-agent liveness tier + probe provenance (agent-liveness spec: "Four-tier
+// liveness classification"). Tier is derived in the view; the API never
+// recomputes it.
+export const vAgentLiveness = views.table("v_agent_liveness", {
+  agentKey: text("agent_key"),
+  chainId: text("chain_id"),
+  agentId: numeric("agent_id"),
+  tier: text("tier"),
+  probeOutcome: text("probe_outcome"),
+  probedAt: timestamp("probed_at", { withTimezone: true }),
+});
+
+// Single-source liveness breakdown (agent-liveness spec: "Liveness breakdown
+// aggregate") — every surface derives its figures from this one row.
+export const vAgentLivenessBreakdown = views.table(
+  "v_agent_liveness_breakdown",
+  {
+    earning: bigint("earning", { mode: "number" }),
+    reachable: bigint("reachable", { mode: "number" }),
+    registeredOnly: bigint("registered_only", { mode: "number" }),
+    inert: bigint("inert", { mode: "number" }),
+    total: bigint("total", { mode: "number" }),
+  },
+);
+
 // Narrated observation feed (feed spec: "Feed view and read-only API endpoint").
 // The API reads this view only — never enrichment.observations directly. occurred_at
 // is the event's real time; refs is a jsonb of related entity ids.

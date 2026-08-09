@@ -2,7 +2,7 @@
 // Ponder handlers (design decision 8). Owns the `enrichment` schema exclusively.
 import cron from "node-cron";
 
-import { enrichAgentRegistrations } from "./jobs/agent-registration.js";
+import { probeAgentLiveness } from "./jobs/agent-probe.js";
 import { classifyCommerce } from "./jobs/commerce-class.js";
 import { reportFacilitatorCandidates } from "./jobs/facilitator-candidates.js";
 import { syncFacilitatorWallets } from "./jobs/facilitator-sync.js";
@@ -29,10 +29,11 @@ async function runDailyJobs(): Promise<void> {
   } catch (err) {
     log.error("x402scan-reconcile failed", err);
   }
+  // Probes liveness AND upserts registration decoration from the same fetch.
   try {
-    await enrichAgentRegistrations();
+    await probeAgentLiveness();
   } catch (err) {
-    log.error("agent-registration failed", err);
+    log.error("agent-probe failed", err);
   }
   // Last: the feed reads the classified/agent views the jobs above refresh.
   try {

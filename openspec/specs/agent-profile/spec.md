@@ -32,22 +32,27 @@ still resolves (as zeros) rather than being absent where the profile needs it.
 
 The API SHALL expose `GET /agents` returning a paginated list of agents read only from the
 `views` schema (never chain-fact tables). Each item SHALL include the agent id, name (from
-registration, may be null), current `agentWallet` (may be null), active flag, and x402 earnings
-total volume and count. The endpoint SHALL support pagination (limit/offset with a bounded
-maximum limit) and sorting by x402 earnings and by registration/identity recency, defaulting to a
-deterministic order. USDC volume SHALL be rendered from atomic units and labeled in USDC, never
-as raw atomic integers.
+registration, may be null), current `agentWallet` (may be null), active flag, liveness tier,
+and x402 earnings total volume and count. The endpoint SHALL support pagination (limit/offset
+with a bounded maximum limit), sorting by x402 earnings and by registration/identity recency
+(defaulting to a deterministic order), and filtering by liveness tier. USDC volume SHALL be
+rendered from atomic units and labeled in USDC, never as raw atomic integers.
 
 #### Scenario: List returns agents with earnings, paginated
 
 - **WHEN** a client requests `GET /agents` with a limit and offset
-- **THEN** the response returns at most `limit` agents with their name, wallet, active flag, and
-  x402 earnings (USDC volume + count), in the requested sort order
+- **THEN** the response returns at most `limit` agents with their name, wallet, active flag,
+  liveness tier, and x402 earnings (USDC volume + count), in the requested sort order
 
 #### Scenario: Sort by earnings
 
 - **WHEN** a client requests the list sorted by x402 earnings
 - **THEN** agents are ordered by descending earnings volume
+
+#### Scenario: Filter by liveness tier
+
+- **WHEN** a client requests `GET /agents` filtered to a tier (e.g. `earning`)
+- **THEN** only agents whose liveness tier matches are returned
 
 #### Scenario: Limit is bounded
 
@@ -59,15 +64,17 @@ as raw atomic integers.
 The API SHALL expose `GET /agents/:id` returning a single canonical agent profile read only from
 the `views` schema. The profile SHALL join ERC-8004 identity (agent_id, owner, agentURI, current
 `agentWallet`), registration enrichment (name, description, image, services, `x402Support`,
-active), and x402 behavior (earning and best-effort spend totals and counts, plus a bounded list
-of recent attributed settlements). The endpoint SHALL return HTTP 404 for an unknown agent id.
-USDC volume SHALL be rendered from atomic units and labeled in USDC.
+active), liveness (tier plus probe provenance: latest probe outcome and timestamp, null when
+never probed), and x402 behavior (earning and best-effort spend totals and counts, plus a
+bounded list of recent attributed settlements). The endpoint SHALL return HTTP 404 for an
+unknown agent id. USDC volume SHALL be rendered from atomic units and labeled in USDC.
 
-#### Scenario: Profile joins identity, registration, and payments
+#### Scenario: Profile joins identity, registration, liveness, and payments
 
 - **WHEN** a client requests `GET /agents/:id` for a known agent
 - **THEN** the response includes its identity fields, its registration fields (where present),
-  and its x402 earning/spend totals with a bounded list of recent settlements
+  its liveness tier with probe provenance, and its x402 earning/spend totals with a bounded
+  list of recent settlements
 
 #### Scenario: Unknown agent
 
@@ -77,21 +84,30 @@ USDC volume SHALL be rendered from atomic units and labeled in USDC.
 #### Scenario: Agent without a registration file
 
 - **WHEN** a known agent has no registration enrichment yet
-- **THEN** the profile still returns its identity and x402 behavior, with registration fields null
+- **THEN** the profile still returns its identity and x402 behavior, with registration fields
+  null and liveness reflecting its tier (e.g. `registered-only` or `inert`)
 
 ### Requirement: Agents index and profile pages
 
 The web app SHALL provide an agents index page listing agents (linking each to its profile) and
-an agent profile page rendering the profile object. Both SHALL inherit the existing landing-page
-visual identity and SHALL degrade gracefully when the API is unavailable (a calibrating/offline
-state), consistent with the landing page. The profile page SHALL show a not-found state for an
-unknown agent.
+an agent profile page rendering the profile object. The index SHALL display each agent's
+liveness tier and SHALL offer tier filtering; the profile SHALL display the tier with its probe
+provenance ("last probed", outcome) so the classification is always attributable. Both SHALL
+inherit the existing landing-page visual identity and SHALL degrade gracefully when the API is
+unavailable (a calibrating/offline state), consistent with the landing page; absent liveness
+data SHALL degrade to an unlabeled state, never a fabricated tier. The profile page SHALL show
+a not-found state for an unknown agent.
 
 #### Scenario: Browse agents and open a profile
 
 - **WHEN** a visitor opens the agents index and selects an agent
-- **THEN** they navigate to that agent's profile page showing its identity, registration, and
-  x402 activity
+- **THEN** they navigate to that agent's profile page showing its identity, registration,
+  liveness tier with probe provenance, and x402 activity
+
+#### Scenario: Filter the register by tier
+
+- **WHEN** a visitor filters the agents index to `earning`
+- **THEN** the list shows only earning-tier agents
 
 #### Scenario: API unavailable
 

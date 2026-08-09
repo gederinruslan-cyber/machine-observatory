@@ -44,19 +44,19 @@ export function topicToAddress(topic: string): `0x${string}` {
   return `0x${topic.slice(-40)}`;
 }
 
-interface RawLog {
+export interface RawLog {
   log_index: number;
   transaction_hash: string;
   topics: string[];
   data: string;
 }
-interface RawTx {
+export interface RawTx {
   hash: string;
   from: string;
   to: string | null;
   input: string;
 }
-interface RawBlock {
+export interface RawBlock {
   number: number;
   timestamp: number;
 }
@@ -91,8 +91,11 @@ export function mapToArchiveRow(
     txFrom: tx.from.toLowerCase(),
     authorizer: topicToAddress(authorizerTopic),
     nonce,
-    buyer: decoded.buyer,
-    seller: decoded.seller,
+    // Lowercased to match Ponder's t.hex() normalization on live rows — decode
+    // returns checksummed addresses, and a casing split across the archive/live
+    // seam would double-count buyers/sellers in count(DISTINCT ...) stats.
+    buyer: decoded.buyer === null ? null : decoded.buyer.toLowerCase(),
+    seller: decoded.seller === null ? null : decoded.seller.toLowerCase(),
     amount: decoded.amount === null ? null : decoded.amount.toString(),
     decodeSource: decoded.decodeSource,
     // AuthorizationUsed IS the EIP-3009 corroboration (same as the live handler).
@@ -135,7 +138,7 @@ interface HyperSyncResponse {
   archive_height: number;
 }
 // HyperSync returns topics as topic0..topic3 fields, not an array — normalize.
-interface RawLogRaw {
+export interface RawLogRaw {
   block_number: number;
   log_index: number;
   transaction_hash: string;
@@ -145,7 +148,7 @@ interface RawLogRaw {
   data: string;
 }
 
-function normalizeLog(raw: RawLogRaw): RawLog {
+export function normalizeLog(raw: RawLogRaw): RawLog {
   return {
     log_index: raw.log_index,
     transaction_hash: raw.transaction_hash,

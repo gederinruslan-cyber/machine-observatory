@@ -67,12 +67,17 @@ function buildInsert(rowCount: number): string {
 /**
  * Seed the archive from an extraction source. The archive is read-only after
  * seed (a trigger rejects writes) unless the session sets app.archive_seeding;
- * we set it on the dedicated seeding connection only.
+ * we set it on the dedicated seeding connection only. Callers that manage their
+ * own transaction (the reality-sensor determinism test) pass `existingClient`;
+ * the range defaults to the full archive span.
  */
 export async function seedPaymentsArchive(
   source: ExtractionSource = new HyperSyncSource(),
+  fromBlock: bigint = ARCHIVE_START_BLOCK,
+  toBlock: bigint = ARCHIVE_END_BLOCK,
+  existingClient?: import("pg").PoolClient,
 ): Promise<number> {
-  const client = await pool.connect();
+  const client = existingClient ?? (await pool.connect());
   let inserted = 0;
   try {
     await client.query("SET app.archive_seeding = 'on'");
@@ -86,10 +91,7 @@ export async function seedPaymentsArchive(
       batch = [];
     };
 
-    for await (const row of source.stream(
-      ARCHIVE_START_BLOCK,
-      ARCHIVE_END_BLOCK,
-    )) {
+    for await (const row of source.stream(fromBlock, toBlock)) {
       batch.push(row);
       if (batch.length >= BATCH_SIZE) await flush();
     }
@@ -97,7 +99,7 @@ export async function seedPaymentsArchive(
   } finally {
     // Drop the session flag before returning the connection to the pool.
     await client.query("RESET app.archive_seeding").catch(() => undefined);
-    client.release();
+    if (!existingClient) client.release();
   }
   log.info(`seed-archive: done — ${inserted} rows seeded`);
   return inserted;

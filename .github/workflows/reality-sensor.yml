@@ -1,0 +1,56 @@
+name: Reality sensor
+
+# Scheduled + on-demand reality audit (quality spec: "Reality-sensor CI job").
+# Deliberately a SEPARATE workflow from ci.yml so it can never join the three
+# required-to-merge lanes (checks, build, integration): live-reality drift is an
+# audit signal about the pipeline over time, not a property of a pull request,
+# and making it a merge gate would pressure contributors to loosen tolerances.
+on:
+  schedule:
+    - cron: "23 5 * * *" # daily, off the hour to dodge GitHub's cron rush
+  workflow_dispatch:
+
+jobs:
+  reality-sensor:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: observatory
+          POSTGRES_PASSWORD: observatory
+          POSTGRES_DB: observatory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U observatory"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://observatory:observatory@localhost:5432/observatory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Apply schema + migrations (empty live table, no fixture rows)
+        # Mirrors the integration lane's seed path so the view migrations find
+        # their guard tables, then empties public.settlements: the golden range
+        # must enter ONLY through the committed raw fixture (decode runs at eval
+        # time inside the runner), never through pre-decoded seed rows.
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docker/postgres-init/01-enrichment-schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "TRUNCATE public.settlements"
+          for f in apps/worker/migrations/*.sql; do
+            echo "applying $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Run reality-sensor eval
+        # Fails (non-zero) on out-of-tolerance drift; the measured-vs-reference
+        # report lands in this step's output.
+        run: pnpm --filter @observatory/worker reality-sensor

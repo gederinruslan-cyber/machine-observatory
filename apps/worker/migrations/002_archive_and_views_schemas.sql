@@ -41,7 +41,9 @@ BEGIN
     RAISE EXCEPTION 'archive.payments_archive is read-only after seed '
       '(set app.archive_seeding = ''on'' in the one-shot seed script to write)';
   END IF;
-  RETURN NEW;
+  -- NEW is NULL for DELETE; returning it would silently skip the row even when
+  -- seeding is enabled. COALESCE lets all three operations through once flagged.
+  RETURN COALESCE(NEW, OLD);
 END;
 $$;
 

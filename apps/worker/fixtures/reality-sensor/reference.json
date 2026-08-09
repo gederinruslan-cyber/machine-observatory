@@ -1,0 +1,26 @@
+{
+  "$comment": "Reality-sensor pinned reference (reality-sensor spec: 'Versioned reference figures with provenance'). Values come from EXTERNAL explorers/RPC at authoring time — never from the indexer's own output — and change only via a reviewed edit to this file. Derivation method + verification: docs/research/reality-sensor-golden-range.md. Tolerances are deliberately stricter than the production correctness monitor's 1% bar: counts are exact integers that matched external reality exactly at authoring (any drift is a regression), and volume gets 0.1% to absorb only sub-integer definitional slack in a future re-derivation; a legitimate pipeline change that moves volume (e.g. receipt-completion filling needs_receipt amounts) is SUPPOSED to fail this eval and force an explicit, reviewed re-pin.",
+  "chainId": "eip155:8453",
+  "startBlock": 48506300,
+  "endBlock": 48506399,
+  "metrics": {
+    "settlementCount": {
+      "value": "1084",
+      "tolerance": 0,
+      "source": "base.blockscout.com logs API (AuthorizationUsed on USDC, module=logs&action=getLogs)",
+      "capturedAt": "2026-08-09"
+    },
+    "usdcSettledVolume": {
+      "value": "58930526",
+      "tolerance": 0.001,
+      "source": "base-rpc.publicnode.com eth_getTransactionByHash over Blockscout log tx set (to==USDC, EIP-3009 selector, ABI value word)",
+      "capturedAt": "2026-08-09"
+    },
+    "uniqueAgentCount": {
+      "value": "84",
+      "tolerance": 0,
+      "source": "base.blockscout.com logs API (distinct AuthorizationUsed topic1 authorizer)",
+      "capturedAt": "2026-08-09"
+    }
+  }
+}

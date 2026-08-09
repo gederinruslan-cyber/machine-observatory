@@ -7,6 +7,8 @@
     "dev": "RUN_ON_STARTUP=true tsx src/index.ts",
     "start": "tsx src/index.ts",
     "seed:archive": "tsx src/backfill/seed.ts",
+    "reality-sensor": "tsx src/reality-sensor/run.ts",
+    "reality-sensor:capture": "tsx src/reality-sensor/capture.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

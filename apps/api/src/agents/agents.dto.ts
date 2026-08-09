@@ -26,6 +26,14 @@ export class AgentListItemDto {
   active!: boolean | null;
 
   @ApiProperty({
+    description: "Liveness tier (agent-liveness classification)",
+    nullable: true,
+    enum: ["earning", "reachable", "registered-only", "inert"],
+    example: "earning",
+  })
+  livenessTier!: string | null;
+
+  @ApiProperty({
     description: "x402 settlements attributed as earnings",
     example: 3,
   })
@@ -54,6 +62,35 @@ export class AgentListDto {
     enum: ["earnings", "recent"],
   })
   sort!: string;
+
+  @ApiProperty({
+    description: "Liveness tier filter applied (null = all tiers)",
+    nullable: true,
+    example: null,
+  })
+  tier!: string | null;
+}
+
+export class AgentLivenessDto {
+  @ApiProperty({
+    description: "Liveness tier",
+    nullable: true,
+    enum: ["earning", "reachable", "registered-only", "inert"],
+  })
+  tier!: string | null;
+
+  @ApiProperty({
+    description: "Latest probe outcome (null when never probed)",
+    nullable: true,
+    enum: ["ok", "unreachable", "invalid", "no_uri"],
+  })
+  probeOutcome!: string | null;
+
+  @ApiProperty({
+    description: "When the latest probe ran (ISO; null when never probed)",
+    nullable: true,
+  })
+  probedAt!: string | null;
 }
 
 export class AgentRegistrationDto {
@@ -101,6 +138,9 @@ export class AgentProfileDto {
 
   @ApiProperty({ type: AgentRegistrationDto })
   registration!: AgentRegistrationDto;
+
+  @ApiProperty({ type: AgentLivenessDto })
+  liveness!: AgentLivenessDto;
 
   @ApiProperty({ type: AgentActivityDto })
   activity!: AgentActivityDto;

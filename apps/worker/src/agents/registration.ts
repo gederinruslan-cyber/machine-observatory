@@ -76,11 +76,23 @@ export function parseDataUri(agentURI: string): unknown {
 }
 
 /**
- * Resolve an agentURI to registration fields. `data:` decodes inline; `ipfs`/
- * `https` fetch through the injected fetcher (defaults to global fetch) with a
- * timeout and size cap. Returns null on any failure — the caller soft-fails.
+ * Categorized probe result (agent-liveness spec: "Probe outcomes recorded for
+ * every agent"): `ok` carries the parsed fields; `unreachable` is a network/
+ * HTTP failure (with the status when one was received); `invalid` is a payload
+ * we fetched (or decoded inline) but could not accept as a registration file,
+ * including unresolvable URI schemes.
  */
-export async function fetchRegistration(
+export type ProbeResult =
+  | { outcome: "ok"; fields: RegistrationFields }
+  | { outcome: "unreachable"; httpStatus: number | null }
+  | { outcome: "invalid" };
+
+/**
+ * Probe an agentURI, categorizing the failure mode instead of collapsing it to
+ * null. `data:` decodes inline; `ipfs`/`https` fetch through the injected
+ * fetcher (defaults to global fetch) with a timeout and size cap.
+ */
+export async function probeRegistration(
   agentURI: string,
   opts: {
     gateway?: string;
@@ -88,23 +100,51 @@ export async function fetchRegistration(
     timeoutMs?: number;
     maxBytes?: number;
   } = {},
-): Promise<RegistrationFields | null> {
-  const inline = parseDataUri(agentURI);
-  if (inline !== null) return parseRegistration(inline);
+): Promise<ProbeResult> {
+  if (agentURI.startsWith("data:")) {
+    const inline = parseDataUri(agentURI);
+    return inline === null
+      ? { outcome: "invalid" }
+      : { outcome: "ok", fields: parseRegistration(inline) };
+  }
 
   const url = resolveFetchUrl(agentURI, opts.gateway ?? IPFS_GATEWAY);
-  if (!url) return null;
+  if (!url) return { outcome: "invalid" }; // unresolvable scheme, not a network failure
 
   const fetchImpl = opts.fetchImpl ?? fetch;
+  let res: Response;
   try {
-    const res = await fetchImpl(url, {
+    res = await fetchImpl(url, {
       signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
     });
-    if (!res.ok) return null;
-    const text = await res.text();
-    if (text.length > (opts.maxBytes ?? MAX_REGISTRATION_BYTES)) return null;
-    return parseRegistration(JSON.parse(text));
   } catch {
-    return null;
+    return { outcome: "unreachable", httpStatus: null };
   }
+  if (!res.ok)
+    return { outcome: "unreachable", httpStatus: res.status ?? null };
+  try {
+    const text = await res.text();
+    if (text.length > (opts.maxBytes ?? MAX_REGISTRATION_BYTES)) {
+      return { outcome: "invalid" };
+    }
+    return {
+      outcome: "ok",
+      fields: parseRegistration(JSON.parse(text)),
+    };
+  } catch {
+    return { outcome: "invalid" };
+  }
+}
+
+/**
+ * Resolve an agentURI to registration fields, or null on any failure — the
+ * caller soft-fails. Thin wrapper over probeRegistration so decoration and
+ * liveness probing can never drift apart.
+ */
+export async function fetchRegistration(
+  agentURI: string,
+  opts: Parameters<typeof probeRegistration>[1] = {},
+): Promise<RegistrationFields | null> {
+  const result = await probeRegistration(agentURI, opts);
+  return result.outcome === "ok" ? result.fields : null;
 }

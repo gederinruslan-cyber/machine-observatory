@@ -179,3 +179,25 @@ requests and paying API consumers.
 
 Unverified (rate-limited during verification; re-verify before citing):
 - https://www.coindesk.com/tech/2026/07/15/visa-mastercard-and-ripple-join-the-standard-letting-ai-agents-pay-in-stablecoins
+
+## Addendum: first liveness census of our indexed population (2026-08-09)
+
+Validation run of the agent-liveness probe (change `add-agent-liveness-score`)
+against the locally indexed Base ERC-8004 population — 1,675 agents, all
+probed:
+
+| tier | count | share |
+| --- | --- | --- |
+| reachable (registration file resolves) | 229 | 13.7% |
+| inert (no URI, or probe failed) | 1,446 | 86.3% |
+
+Detail: 881 agents (52.6%) registered **no URI at all**; of the 794 with URIs,
+229 resolved (28.8%), 446 were invalid (unresolvable scheme or non-registration
+payload), 119 unreachable. `earning` is 0 in this run only because the local
+settlement slice spans ~155 blocks — too narrow for wallet↔payment attribution.
+
+Cross-check vs this report's section 1: growthepie's 52.76% dead-URI rate and
+the arXiv "registration-heavy, operationally shallow" finding both reproduce
+on our own indexed slice (and look conservative once no-URI registrations are
+counted). The "Alive Index" wedge is empirically confirmed on first contact
+with our own data.

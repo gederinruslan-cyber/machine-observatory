@@ -11,6 +11,8 @@ import { DB } from "../src/db/db.module";
 import {
   vAgentActivity,
   vAgentList,
+  vAgentLiveness,
+  vAgentLivenessBreakdown,
   vAgentPayments,
   vAgentRegistration,
   vAgents,
@@ -63,18 +65,21 @@ interface Routes {
   agentReg?: unknown[];
   agentActivity?: unknown[];
   agentPayments?: unknown[];
+  agentLiveness?: unknown[];
+  livenessBreakdown?: unknown[];
   feed?: unknown[];
 }
 
 /** A thenable that is also chainable: the agents service calls
- *  `.orderBy().limit().offset()` / `.where()`, which are no-ops here, and the
- *  result resolves to the routed rows when awaited. */
+ *  `.orderBy().limit().offset()` / `.where()` / `.leftJoin()`, which are
+ *  no-ops here, and the result resolves to the routed rows when awaited. */
 function query(rows: unknown[]) {
   const q: Record<string, unknown> = {
     orderBy: () => q,
     limit: () => q,
     offset: () => q,
     where: () => q,
+    leftJoin: () => q,
     then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
       Promise.resolve(rows).then(res, rej),
   };
@@ -82,15 +87,23 @@ function query(rows: unknown[]) {
 }
 
 function dbStub(r: Routes) {
+  // The list query selects {list, tier} over a leftJoin; flat stub rows carry
+  // an optional `tier` that the wrap lifts into the joined shape.
+  const listRows = (r.agentList ?? []).map((row) => ({
+    list: row,
+    tier: (row as { tier?: string | null }).tier ?? null,
+  }));
   const map = new Map<unknown, unknown[]>([
     [vStats, r.stats ?? []],
     [vCommerceBreakdown, r.breakdown ?? []],
     [vAgentStats, r.agentStats ?? []],
-    [vAgentList, r.agentList ?? []],
+    [vAgentList, listRows],
     [vAgents, r.agent ?? []],
     [vAgentRegistration, r.agentReg ?? []],
     [vAgentActivity, r.agentActivity ?? []],
     [vAgentPayments, r.agentPayments ?? []],
+    [vAgentLiveness, r.agentLiveness ?? []],
+    [vAgentLivenessBreakdown, r.livenessBreakdown ?? []],
     [vFeed, r.feed ?? []],
   ]);
   return {
@@ -149,6 +162,15 @@ describe("API e2e (mocked drizzle provider)", () => {
         { commerceClass: "unknown", payments: 296, volume: "21508792" },
       ],
       agentStats: [AGENTS],
+      livenessBreakdown: [
+        {
+          earning: 12,
+          reachable: 30,
+          registeredOnly: 50,
+          inert: 36,
+          total: 128,
+        },
+      ],
     });
   });
 
@@ -173,6 +195,13 @@ describe("API e2e (mocked drizzle provider)", () => {
       realCommerceVolumeUsd: "40.000000",
       agentsRegistered: 128,
       agentsX402Linked: 47,
+      agentLiveness: {
+        earning: 12,
+        reachable: 30,
+        registeredOnly: 50,
+        inert: 36,
+        total: 128,
+      },
       diagnostics: {
         indexedSettlements: 1514,
         decodedPct: 95.64, // 1448/1514
@@ -203,6 +232,13 @@ describe("API e2e (mocked drizzle provider)", () => {
         realCommerceVolumeUsd: "0.000000",
         agentsRegistered: 0,
         agentsX402Linked: 0,
+        agentLiveness: {
+          earning: 0,
+          reachable: 0,
+          registeredOnly: 0,
+          inert: 0,
+          total: 0,
+        },
         diagnostics: { indexedSettlements: 0, decodedPct: 0, uniqueSenders: 0 },
       });
     } finally {
@@ -220,6 +256,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
           name: "ClawNews",
           agentWallet: "0xabc",
           active: true,
+          tier: "earning",
           earningCount: 3,
           earningVolume: "12500000",
         },
@@ -234,6 +271,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
             name: "ClawNews",
             agentWallet: "0xabc",
             active: true,
+            livenessTier: "earning",
             earningCount: 3,
             earningVolumeUsd: "12.500000",
           },
@@ -241,7 +279,19 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         limit: 50,
         offset: 0,
         sort: "earnings",
+        tier: null,
       });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /agents echoes an applied tier filter and rejects unknown tiers", async () => {
+    const app = await createApp({ agentList: [] });
+    try {
+      const res = await http(app).get("/agents?tier=inert").expect(200);
+      expect((res.body as { tier: string }).tier).toBe("inert");
+      await http(app).get("/agents?tier=zombie").expect(400);
     } finally {
       await app.close();
     }
@@ -305,6 +355,14 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
           blockTimestamp: "1783801947",
         },
       ],
+      agentLiveness: [
+        {
+          agentKey: "k1",
+          tier: "earning",
+          probeOutcome: "ok",
+          probedAt: new Date("2026-08-09T12:00:00Z"),
+        },
+      ],
     });
     try {
       const res = await http(app).get("/agents/1").expect(200);
@@ -312,6 +370,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         agentId: string;
         agentWallet: string;
         registration: { name: string; services: unknown[] };
+        liveness: unknown;
         activity: unknown;
         recentSettlements: unknown[];
       };
@@ -321,6 +380,11 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
       expect(body.registration.services).toEqual([
         { name: "web", endpoint: "https://clawnews.io" },
       ]);
+      expect(body.liveness).toEqual({
+        tier: "earning",
+        probeOutcome: "ok",
+        probedAt: "2026-08-09T12:00:00.000Z",
+      });
       expect(body.activity).toEqual({
         earningCount: 3,
         earningVolumeUsd: "12.500000",
@@ -369,12 +433,19 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
       const body = res.body as {
         agentId: string;
         registration: { name: string | null; services: unknown[] | null };
+        liveness: unknown;
         activity: unknown;
         recentSettlements: unknown[];
       };
       expect(body.agentId).toBe("2");
       expect(body.registration.name).toBeNull();
       expect(body.registration.services).toBeNull();
+      // Never probed: null tier and null provenance, no fabricated state.
+      expect(body.liveness).toEqual({
+        tier: null,
+        probeOutcome: null,
+        probedAt: null,
+      });
       expect(body.activity).toEqual({
         earningCount: 0,
         earningVolumeUsd: "0.000000",
@@ -512,6 +583,22 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
     expect(body.agentsX402Linked).toBeLessThanOrEqual(body.agentsRegistered);
   });
 
+  it("GET /stats liveness breakdown sums to its total (single-source rule)", async () => {
+    const res = await http(app).get("/stats").expect(200);
+    const b = (
+      res.body as {
+        agentLiveness: {
+          earning: number;
+          reachable: number;
+          registeredOnly: number;
+          inert: number;
+          total: number;
+        };
+      }
+    ).agentLiveness;
+    expect(b.earning + b.reachable + b.registeredOnly + b.inert).toBe(b.total);
+  });
+
   it("GET /stats/commerce returns USDC-formatted class rows", async () => {
     const res = await http(app).get("/stats/commerce").expect(200);
     const body = res.body as { commerceClass: string; volumeUsd: string }[];
@@ -527,7 +614,11 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
   it("GET /agents lists agents from the views schema", async () => {
     const res = await http(app).get("/agents?limit=5").expect(200);
     const body = res.body as {
-      agents: { agentId: string; earningVolumeUsd: string }[];
+      agents: {
+        agentId: string;
+        earningVolumeUsd: string;
+        livenessTier: string | null;
+      }[];
       limit: number;
       sort: string;
     };
@@ -536,7 +627,24 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
     for (const a of body.agents) {
       expect(typeof a.agentId).toBe("string");
       expect(a.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+      // Every listed agent carries a real tier from v_agent_liveness.
+      expect(["earning", "reachable", "registered-only", "inert"]).toContain(
+        a.livenessTier,
+      );
     }
+  });
+
+  it("GET /agents?tier= filters to the requested tier and rejects unknown tiers", async () => {
+    const res = await http(app).get("/agents?tier=earning&limit=5").expect(200);
+    const body = res.body as {
+      agents: { livenessTier: string | null }[];
+      tier: string;
+    };
+    expect(body.tier).toBe("earning");
+    for (const a of body.agents) {
+      expect(a.livenessTier).toBe("earning");
+    }
+    await http(app).get("/agents?tier=zombie").expect(400);
   });
 
   it("GET /agents/:id returns a profile for a listed agent and 404 for unknown", async () => {

@@ -15,20 +15,29 @@ export class AgentsController {
   constructor(private readonly agents: AgentsService) {}
 
   @Get()
-  @ApiOperation({ summary: "Paginated, sortable list of agents" })
+  @ApiOperation({
+    summary: "Paginated, sortable, tier-filterable list of agents",
+  })
   @ApiQuery({ name: "limit", required: false, example: 50 })
   @ApiQuery({ name: "offset", required: false, example: 0 })
   @ApiQuery({ name: "sort", required: false, enum: ["earnings", "recent"] })
+  @ApiQuery({
+    name: "tier",
+    required: false,
+    enum: ["earning", "reachable", "registered-only", "inert"],
+  })
   @ApiOkResponse({ type: AgentListDto })
   list(
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
     @Query("sort") sort?: string,
+    @Query("tier") tier?: string,
   ): Promise<AgentListDto> {
     return this.agents.list({
       limit: limit === undefined ? undefined : Number(limit),
       offset: offset === undefined ? undefined : Number(offset),
       sort: sort as AgentSort | undefined,
+      tier,
     });
   }
 

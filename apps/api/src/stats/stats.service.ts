@@ -1,9 +1,18 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { DB, type Db } from "../db/db.module";
-import { vAgentStats, vCommerceBreakdown, vStats } from "../db/schema";
+import {
+  vAgentLivenessBreakdown,
+  vAgentStats,
+  vCommerceBreakdown,
+  vStats,
+} from "../db/schema";
 import { atomicToUsd } from "../usd";
-import type { CommerceBreakdownItemDto, StatsDto } from "./stats.dto";
+import type {
+  AgentLivenessBreakdownDto,
+  CommerceBreakdownItemDto,
+  StatsDto,
+} from "./stats.dto";
 
 @Injectable()
 export class StatsService {
@@ -27,10 +36,35 @@ export class StatsService {
     }
   }
 
+  /** Liveness breakdown, zeroed until the liveness views exist (agent-liveness
+   *  spec: single-source breakdown; surfaces render calibrating on zeros). */
+  private async livenessBreakdown(): Promise<AgentLivenessBreakdownDto> {
+    try {
+      const rows = await this.db.select().from(vAgentLivenessBreakdown);
+      const row = rows[0];
+      return {
+        earning: row?.earning ?? 0,
+        reachable: row?.reachable ?? 0,
+        registeredOnly: row?.registeredOnly ?? 0,
+        inert: row?.inert ?? 0,
+        total: row?.total ?? 0,
+      };
+    } catch {
+      return {
+        earning: 0,
+        reachable: 0,
+        registeredOnly: 0,
+        inert: 0,
+        total: 0,
+      };
+    }
+  }
+
   async stats(): Promise<StatsDto> {
     const rows = await this.db.select().from(vStats);
     const row = rows[0];
     const agents = await this.agentCounts();
+    const agentLiveness = await this.livenessBreakdown();
 
     const indexed = row?.indexedSettlements ?? 0;
     const decoded = row?.decoded ?? 0;
@@ -47,6 +81,7 @@ export class StatsService {
       realCommerceVolumeUsd: atomicToUsd(row?.realCommerceVolume ?? "0"),
       agentsRegistered: agents.agentsRegistered,
       agentsX402Linked: agents.agentsX402Linked,
+      agentLiveness,
       diagnostics: {
         indexedSettlements: indexed,
         decodedPct,

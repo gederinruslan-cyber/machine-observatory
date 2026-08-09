@@ -9,10 +9,19 @@ import { fetchFeed } from "./lib/feed";
 // Always render fresh from the API — no static caching for live indexer stats.
 export const dynamic = "force-dynamic";
 
+interface LivenessBreakdown {
+  earning: number;
+  reachable: number;
+  registeredOnly: number;
+  inert: number;
+  total: number;
+}
+
 interface Stats {
   x402Payments: number;
   x402VolumeUsd: string;
   agentsRegistered: number;
+  agentLiveness: LivenessBreakdown | null;
 }
 
 const API_URL =
@@ -29,7 +38,7 @@ async function fetchStats(): Promise<Stats | null> {
     if (!res.ok) return null;
     const body: unknown = await res.json();
     if (typeof body !== "object" || body === null) return null;
-    const { x402Payments, x402VolumeUsd, agentsRegistered } =
+    const { x402Payments, x402VolumeUsd, agentsRegistered, agentLiveness } =
       body as Partial<Stats>;
     if (
       typeof x402Payments !== "number" ||
@@ -38,7 +47,21 @@ async function fetchStats(): Promise<Stats | null> {
     ) {
       return null;
     }
-    return { x402Payments, x402VolumeUsd, agentsRegistered };
+    // Liveness is optional-tolerant: a malformed/absent breakdown degrades to
+    // the calibrating card, never a fabricated figure.
+    const liveness =
+      agentLiveness &&
+      typeof agentLiveness.total === "number" &&
+      typeof agentLiveness.earning === "number" &&
+      typeof agentLiveness.reachable === "number"
+        ? agentLiveness
+        : null;
+    return {
+      x402Payments,
+      x402VolumeUsd,
+      agentsRegistered,
+      agentLiveness: liveness,
+    };
   } catch {
     return null;
   }
@@ -166,10 +189,33 @@ export default async function Home() {
                     ERC-8004 agents catalogued
                   </span>
                 </div>
-                <div className="inst">
-                  <span className="n">Base</span>
-                  <span className="l">the telescope's mainnet</span>
-                </div>
+                {stats.agentLiveness && stats.agentLiveness.total > 0 ? (
+                  // Functional share, computed at render time from the
+                  // single-source breakdown — an index figure (our methodology).
+                  <div className="inst">
+                    <span className="n">
+                      {Math.round(
+                        ((stats.agentLiveness.earning +
+                          stats.agentLiveness.reachable) /
+                          stats.agentLiveness.total) *
+                          100,
+                      )}
+                      %
+                    </span>
+                    <span className="l">
+                      of catalogued agents functional · index figure
+                    </span>
+                  </div>
+                ) : (
+                  // Breakdown empty/absent → calibrating state, never a
+                  // fabricated figure (agent-liveness landing-page delta).
+                  <div className="inst calibrating">
+                    <span className="n">
+                      <span className="lp-pulse" aria-hidden />
+                    </span>
+                    <span className="l">liveness census calibrating</span>
+                  </div>
+                )}
               </>
             ) : (
               <>

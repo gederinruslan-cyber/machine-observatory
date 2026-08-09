@@ -3,7 +3,11 @@ import Link from "next/link";
 import { Footer } from "../components/Footer";
 import { Nav } from "../components/Nav";
 import { Sigil } from "../components/OrbitalDial";
-import { type AgentListItem, fetchAgents } from "../lib/agents";
+import {
+  type AgentListItem,
+  fetchAgents,
+  type LivenessTier,
+} from "../lib/agents";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +20,22 @@ const usd = (v: string) =>
 const integer = new Intl.NumberFormat("en-US");
 const short = (a: string | null) =>
   a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—";
+
+const TIERS: readonly LivenessTier[] = [
+  "earning",
+  "reachable",
+  "registered-only",
+  "inert",
+];
+const isTier = (t: string | undefined): t is LivenessTier =>
+  (TIERS as readonly string[]).includes(t ?? "");
+
+/** Liveness tier chip; absent liveness renders unlabeled — never fabricated. */
+function TierChip({ tier }: { tier: LivenessTier | null }) {
+  if (!tier) return <span className="st">—</span>;
+  const lit = tier === "earning" || tier === "reachable";
+  return <span className={`st${lit ? " active" : ""}`}>{tier}</span>;
+}
 
 function Feature({ item, rank }: { item: AgentListItem; rank: number }) {
   return (
@@ -39,14 +59,15 @@ function Feature({ item, rank }: { item: AgentListItem; rank: number }) {
 export default async function AgentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort?: string }>;
+  searchParams: Promise<{ sort?: string; tier?: string }>;
 }) {
   const sp = await searchParams;
   const sort: "earnings" | "recent" =
     sp.sort === "recent" ? "recent" : "earnings";
+  const tier = isTier(sp.tier) ? sp.tier : undefined;
   const [board, list] = await Promise.all([
     fetchAgents("earnings", 3),
-    fetchAgents(sort, 24),
+    fetchAgents(sort, 24, 0, tier),
   ]);
 
   return (
@@ -88,17 +109,34 @@ export default async function AgentsPage({
           </span>
           <div className="tabs" role="tablist" aria-label="sort">
             <Link
-              href="/agents?sort=earnings"
+              href={`/agents?sort=earnings${tier ? `&tier=${tier}` : ""}`}
               aria-current={sort === "earnings" ? "page" : undefined}
             >
               By earnings
             </Link>
             <Link
-              href="/agents?sort=recent"
+              href={`/agents?sort=recent${tier ? `&tier=${tier}` : ""}`}
               aria-current={sort === "recent" ? "page" : undefined}
             >
               Newest
             </Link>
+          </div>
+          <div className="tabs" role="tablist" aria-label="liveness tier">
+            <Link
+              href={`/agents?sort=${sort}`}
+              aria-current={tier === undefined ? "page" : undefined}
+            >
+              All
+            </Link>
+            {TIERS.map((t) => (
+              <Link
+                key={t}
+                href={`/agents?sort=${sort}&tier=${t}`}
+                aria-current={tier === t ? "page" : undefined}
+              >
+                {t}
+              </Link>
+            ))}
           </div>
         </div>
 
@@ -144,9 +182,7 @@ export default async function AgentsPage({
                       {integer.format(a.earningCount)}
                     </td>
                     <td className="r">
-                      <span className={`st${a.active ? " active" : ""}`}>
-                        {a.active ? "active" : "unknown"}
-                      </span>
+                      <TierChip tier={a.livenessTier} />
                     </td>
                   </tr>
                 ))}

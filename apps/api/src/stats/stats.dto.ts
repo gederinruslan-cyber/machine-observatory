@@ -19,6 +19,31 @@ export class StatsDiagnosticsDto {
   uniqueSenders!: number;
 }
 
+// Per-tier agent counts (agent-liveness spec: "Liveness breakdown aggregate").
+// Counts only — surfaces compute percentages at render time.
+export class AgentLivenessBreakdownDto {
+  @ApiProperty({
+    description: "Agents with attributed x402 activity",
+    example: 12,
+  })
+  earning!: number;
+
+  @ApiProperty({
+    description: "Latest probe resolved a registration file",
+    example: 30,
+  })
+  reachable!: number;
+
+  @ApiProperty({ description: "Has an agentURI, not yet probed", example: 50 })
+  registeredOnly!: number;
+
+  @ApiProperty({ description: "No URI, or latest probe failed", example: 36 })
+  inert!: number;
+
+  @ApiProperty({ description: "All indexed agents", example: 128 })
+  total!: number;
+}
+
 export class StatsDto {
   @ApiProperty({
     description: "Settlements classified x402 (facilitator-sent)",
@@ -61,6 +86,9 @@ export class StatsDto {
 
   @ApiProperty({ description: "Agents linked to x402 activity", example: 47 })
   agentsX402Linked!: number;
+
+  @ApiProperty({ type: AgentLivenessBreakdownDto })
+  agentLiveness!: AgentLivenessBreakdownDto;
 
   @ApiProperty({ type: StatsDiagnosticsDto })
   diagnostics!: StatsDiagnosticsDto;

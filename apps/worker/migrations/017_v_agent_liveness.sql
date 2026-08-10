@@ -7,7 +7,7 @@
 DO $$
 BEGIN
   IF to_regclass('views.v_agents') IS NULL
-     OR to_regclass('views.v_agent_activity') IS NULL THEN
+     OR to_regclass('views.mv_agent_activity') IS NULL THEN
     RAISE NOTICE 'views.v_agent_liveness skipped: agent views not present yet';
     RETURN;
   END IF;
@@ -34,7 +34,7 @@ BEGIN
       p.outcome  AS probe_outcome,
       p.probed_at
     FROM views.v_agents a
-    LEFT JOIN views.v_agent_activity act ON act.agent_key = a.agent_key
+    LEFT JOIN views.mv_agent_activity act ON act.agent_key = a.agent_key
     LEFT JOIN enrichment.agent_probe p   ON p.agent_key = a.agent_key
   $view$;
 

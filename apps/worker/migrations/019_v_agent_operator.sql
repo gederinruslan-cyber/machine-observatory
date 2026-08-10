@@ -35,7 +35,7 @@ BEGIN
       COALESCE(sum(act.earning_count), 0)                 AS earning_count
     FROM enrichment.agent_operator o
     LEFT JOIN views.v_agent_liveness l ON l.agent_key = o.agent_key
-    LEFT JOIN views.v_agent_activity act ON act.agent_key = o.agent_key
+    LEFT JOIN views.mv_agent_activity act ON act.agent_key = o.agent_key
     GROUP BY o.operator_id
   $view$;
 

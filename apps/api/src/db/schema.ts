@@ -37,6 +37,57 @@ export const vCommerceBreakdown = views.table("v_commerce_breakdown", {
   volume: numeric("volume"),
 });
 
+// Materialized caches of the headline aggregates (stats-cache spec) — same
+// shapes as their live views plus refreshed_at. The API's stats surface reads
+// these; audit tooling keeps reading the live views.
+export const mvStats = views.table("mv_stats", {
+  x402Payments: bigint("x402_payments", { mode: "number" }),
+  x402Volume: numeric("x402_volume"),
+  uniqueBuyers: bigint("unique_buyers", { mode: "number" }),
+  uniqueSellers: bigint("unique_sellers", { mode: "number" }),
+  uniqueFacilitators: bigint("unique_facilitators", { mode: "number" }),
+  realCommercePayments: bigint("real_commerce_payments", { mode: "number" }),
+  realCommerceVolume: numeric("real_commerce_volume"),
+  indexedSettlements: bigint("indexed_settlements", { mode: "number" }),
+  decoded: bigint("decoded", { mode: "number" }),
+  uniqueSenders: bigint("unique_senders", { mode: "number" }),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }),
+});
+
+export const mvCommerceBreakdown = views.table("mv_commerce_breakdown", {
+  commerceClass: text("commerce_class"),
+  payments: bigint("payments", { mode: "number" }),
+  volume: numeric("volume"),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }),
+});
+
+export const mvAgentStats = views.table("mv_agent_stats", {
+  agentsRegistered: bigint("agents_registered", { mode: "number" }),
+  agentsX402Linked: bigint("agents_x402_linked", { mode: "number" }),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }),
+});
+
+export const mvAgentLivenessBreakdown = views.table(
+  "mv_agent_liveness_breakdown",
+  {
+    earning: bigint("earning", { mode: "number" }),
+    reachable: bigint("reachable", { mode: "number" }),
+    registeredOnly: bigint("registered_only", { mode: "number" }),
+    inert: bigint("inert", { mode: "number" }),
+    total: bigint("total", { mode: "number" }),
+    refreshedAt: timestamp("refreshed_at", { withTimezone: true }),
+  },
+);
+
+export const mvOperatorStats = views.table("mv_operator_stats", {
+  uniqueOperators: bigint("unique_operators", { mode: "number" }),
+  largestCluster: bigint("largest_cluster", { mode: "number" }),
+  multiAgentOperators: bigint("multi_agent_operators", { mode: "number" }),
+  agentsInTop10Clusters: bigint("agents_in_top10_clusters", { mode: "number" }),
+  clusteredAgents: bigint("clustered_agents", { mode: "number" }),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }),
+});
+
 // ERC-8004 agent counts: registered agents and agents linked to x402 activity.
 export const vAgentStats = views.table("v_agent_stats", {
   agentsRegistered: bigint("agents_registered", { mode: "number" }),

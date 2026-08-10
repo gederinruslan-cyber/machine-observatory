@@ -96,5 +96,13 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-agent-probes.sql
           # Operator cluster assignments (table created by migration 018).
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-agent-operators.sql
+          # Populate the stats caches over the seeded fixtures (matviews created
+          # by migration 020) so the real-DB API lane reads live figures.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "REFRESH MATERIALIZED VIEW views.mv_agent_activity" \
+            -c "REFRESH MATERIALIZED VIEW views.mv_stats" \
+            -c "REFRESH MATERIALIZED VIEW views.mv_commerce_breakdown" \
+            -c "REFRESH MATERIALIZED VIEW views.mv_agent_stats" \
+            -c "REFRESH MATERIALIZED VIEW views.mv_agent_liveness_breakdown" \
+            -c "REFRESH MATERIALIZED VIEW views.mv_operator_stats"
       - name: Integration tests (real DATABASE_URL)
         run: pnpm test:integration

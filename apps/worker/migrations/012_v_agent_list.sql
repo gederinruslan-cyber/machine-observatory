@@ -5,7 +5,7 @@
 DO $$
 BEGIN
   IF to_regclass('views.v_agents') IS NULL
-     OR to_regclass('views.v_agent_activity') IS NULL THEN
+     OR to_regclass('views.mv_agent_activity') IS NULL THEN
     RAISE NOTICE 'views.v_agent_list skipped: v_agents / v_agent_activity not present yet';
     RETURN;
   END IF;
@@ -20,7 +20,7 @@ BEGIN
       COALESCE(act.spend_count, 0)    AS spend_count,
       COALESCE(act.spend_volume, 0)   AS spend_volume
     FROM views.v_agents a
-    LEFT JOIN views.v_agent_activity act ON act.agent_key = a.agent_key
+    LEFT JOIN views.mv_agent_activity act ON act.agent_key = a.agent_key
   $view$;
 END;
 $$;

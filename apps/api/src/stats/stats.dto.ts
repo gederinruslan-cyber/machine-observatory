@@ -74,6 +74,14 @@ export class OperatorConcentrationDto {
 
 export class StatsDto {
   @ApiProperty({
+    description:
+      "When the headline caches were last refreshed (ISO; null before first refresh)",
+    nullable: true,
+    example: "2026-08-10T07:30:00.000Z",
+  })
+  refreshedAt!: string | null;
+
+  @ApiProperty({
     description: "Settlements classified x402 (facilitator-sent)",
     example: 1496,
   })

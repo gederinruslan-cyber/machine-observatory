@@ -9,19 +9,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
 import { DB } from "../src/db/db.module";
 import {
+  mvAgentLivenessBreakdown,
+  mvAgentStats,
+  mvCommerceBreakdown,
+  mvOperatorStats,
+  mvStats,
   vAgentActivity,
   vAgentList,
   vAgentLiveness,
-  vAgentLivenessBreakdown,
   vAgentOperator,
   vAgentPayments,
   vAgentRegistration,
   vAgents,
-  vAgentStats,
-  vCommerceBreakdown,
   vFeed,
-  vOperatorStats,
-  vStats,
 } from "../src/db/schema";
 import { atomicToUsd } from "../src/usd";
 
@@ -44,6 +44,7 @@ interface StatsRow {
   indexedSettlements: number;
   decoded: number;
   uniqueSenders: number;
+  refreshedAt?: Date;
 }
 interface BreakdownRow {
   commerceClass: string;
@@ -53,9 +54,14 @@ interface BreakdownRow {
 interface AgentStatsRow {
   agentsRegistered: number;
   agentsX402Linked: number;
+  refreshedAt?: Date;
 }
 
-const AGENTS: AgentStatsRow = { agentsRegistered: 128, agentsX402Linked: 47 };
+const AGENTS: AgentStatsRow = {
+  agentsRegistered: 128,
+  agentsX402Linked: 47,
+  refreshedAt: new Date("2026-08-10T07:30:00Z"),
+};
 
 // Routes a drizzle view to its stub rows. Keys are the imported view objects.
 interface Routes {
@@ -99,18 +105,18 @@ function dbStub(r: Routes) {
     clusterSize: (row as { clusterSize?: number | null }).clusterSize ?? null,
   }));
   const map = new Map<unknown, unknown[]>([
-    [vStats, r.stats ?? []],
-    [vCommerceBreakdown, r.breakdown ?? []],
-    [vAgentStats, r.agentStats ?? []],
+    [mvStats, r.stats ?? []],
+    [mvCommerceBreakdown, r.breakdown ?? []],
+    [mvAgentStats, r.agentStats ?? []],
     [vAgentList, listRows],
     [vAgents, r.agent ?? []],
     [vAgentRegistration, r.agentReg ?? []],
     [vAgentActivity, r.agentActivity ?? []],
     [vAgentPayments, r.agentPayments ?? []],
     [vAgentLiveness, r.agentLiveness ?? []],
-    [vAgentLivenessBreakdown, r.livenessBreakdown ?? []],
+    [mvAgentLivenessBreakdown, r.livenessBreakdown ?? []],
     [vAgentOperator, r.agentOperator ?? []],
-    [vOperatorStats, r.operatorStats ?? []],
+    [mvOperatorStats, r.operatorStats ?? []],
     [vFeed, r.feed ?? []],
   ]);
   return {
@@ -143,6 +149,7 @@ const SAMPLE: StatsRow = {
   indexedSettlements: 1514,
   decoded: 1448,
   uniqueSenders: 36,
+  refreshedAt: new Date("2026-08-10T07:00:00Z"),
 };
 
 describe("atomicToUsd", () => {
@@ -202,6 +209,7 @@ describe("API e2e (mocked drizzle provider)", () => {
   it("GET /stats reports classified x402 figures with raw diagnostics", async () => {
     const res = await http(app).get("/stats").expect(200);
     expect(res.body).toEqual({
+      refreshedAt: "2026-08-10T07:30:00.000Z", // freshest cache wins
       x402Payments: 1496,
       x402VolumeUsd: "61.508792",
       uniqueBuyers: 60,
@@ -246,6 +254,7 @@ describe("API e2e (mocked drizzle provider)", () => {
     try {
       const res = await http(empty).get("/stats").expect(200);
       expect(res.body).toEqual({
+        refreshedAt: null,
         x402Payments: 0,
         x402VolumeUsd: "0.000000",
         uniqueBuyers: 0,
@@ -593,216 +602,236 @@ describe("Feed API e2e (mocked drizzle provider)", () => {
 const runIntegration =
   process.env.TEST_INTEGRATION === "1" && !!process.env.DATABASE_URL;
 
-describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
-  let app: INestApplication;
+// Real-DB lane runs against whatever DATABASE_URL holds — locally that can be
+// a production-sized dataset where the (uncached) agents list costs seconds.
+describe.skipIf(!runIntegration)(
+  "API e2e (real DATABASE_URL)",
+  { timeout: 30_000 },
+  () => {
+    let app: INestApplication;
 
-  beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
-  });
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [AppModule],
+      }).compile();
+      app = moduleRef.createNestApplication();
+      await app.init();
+    });
 
-  afterAll(async () => {
-    await app.close();
-  });
+    afterAll(async () => {
+      await app.close();
+    });
 
-  it("GET /health returns ok", async () => {
-    const res = await http(app).get("/health").expect(200);
-    expect(res.body).toEqual({ status: "ok" });
-  });
+    it("GET /health returns ok", async () => {
+      const res = await http(app).get("/health").expect(200);
+      expect(res.body).toEqual({ status: "ok" });
+    });
 
-  it("GET /stats reads classified figures from the views schema", async () => {
-    const res = await http(app).get("/stats").expect(200);
-    const body = res.body as {
-      x402Payments: number;
-      x402VolumeUsd: string;
-      agentsRegistered: number;
-      agentsX402Linked: number;
-      diagnostics: { indexedSettlements: number; decodedPct: number };
-    };
-    // Contract assertions, not exact counts — the tables keep growing.
-    expect(Number.isInteger(body.x402Payments)).toBe(true);
-    expect(body.x402Payments).toBeGreaterThanOrEqual(0);
-    expect(body.x402VolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
-    expect(body.diagnostics.indexedSettlements).toBeGreaterThan(0);
-    expect(body.diagnostics.decodedPct).toBeGreaterThanOrEqual(0);
-    expect(body.diagnostics.decodedPct).toBeLessThanOrEqual(100);
-    // x402 is a subset of the indexed superset.
-    expect(body.x402Payments).toBeLessThanOrEqual(
-      body.diagnostics.indexedSettlements,
-    );
-    // Agent counts present; x402-linked is a subset of registered.
-    expect(Number.isInteger(body.agentsRegistered)).toBe(true);
-    expect(body.agentsRegistered).toBeGreaterThanOrEqual(0);
-    expect(body.agentsX402Linked).toBeGreaterThanOrEqual(0);
-    expect(body.agentsX402Linked).toBeLessThanOrEqual(body.agentsRegistered);
-  });
-
-  it("GET /stats liveness breakdown sums to its total (single-source rule)", async () => {
-    const res = await http(app).get("/stats").expect(200);
-    const b = (
-      res.body as {
-        agentLiveness: {
-          earning: number;
-          reachable: number;
-          registeredOnly: number;
-          inert: number;
-          total: number;
-        };
-      }
-    ).agentLiveness;
-    expect(b.earning + b.reachable + b.registeredOnly + b.inert).toBe(b.total);
-  });
-
-  it("GET /stats operator concentration reconciles internally", async () => {
-    const res = await http(app).get("/stats").expect(200);
-    const c = (
-      res.body as {
-        operatorConcentration: {
-          uniqueOperators: number;
-          largestCluster: number;
-          multiAgentOperators: number;
-          agentsInTop10Clusters: number;
-          clusteredAgents: number;
-        };
-      }
-    ).operatorConcentration;
-    expect(c.uniqueOperators).toBeLessThanOrEqual(c.clusteredAgents);
-    expect(c.largestCluster).toBeLessThanOrEqual(c.clusteredAgents);
-    expect(c.multiAgentOperators).toBeLessThanOrEqual(c.uniqueOperators);
-    expect(c.agentsInTop10Clusters).toBeLessThanOrEqual(c.clusteredAgents);
-  });
-
-  it("GET /agents?operator= returns exactly that cluster's agents", async () => {
-    // Take any agent's operator from its profile; skip if not yet clustered.
-    const list = await http(app).get("/agents?limit=1").expect(200);
-    const first = (list.body as { agents: { agentId: string }[] }).agents[0];
-    if (!first) return;
-    const prof = await http(app).get(`/agents/${first.agentId}`).expect(200);
-    const op = (
-      prof.body as {
-        operator: { operatorId: string | null; clusterSize: number | null };
-      }
-    ).operator;
-    if (!op.operatorId) return;
-    const filtered = await http(app)
-      .get(`/agents?operator=${op.operatorId}&limit=100`)
-      .expect(200);
-    const body = filtered.body as {
-      agents: { clusterSize: number | null }[];
-      operator: string;
-    };
-    expect(body.operator).toBe(op.operatorId);
-    expect(body.agents.length).toBeGreaterThanOrEqual(1);
-    for (const a of body.agents) {
-      expect(a.clusterSize).toBe(op.clusterSize);
-    }
-  });
-
-  it("GET /stats/commerce returns USDC-formatted class rows", async () => {
-    const res = await http(app).get("/stats/commerce").expect(200);
-    const body = res.body as { commerceClass: string; volumeUsd: string }[];
-    expect(Array.isArray(body)).toBe(true);
-    for (const item of body) {
-      expect(["real", "speculation", "wash", "unknown"]).toContain(
-        item.commerceClass,
-      );
-      expect(item.volumeUsd).toMatch(/^-?\d+\.\d{6}$/);
-    }
-  });
-
-  it("GET /agents lists agents from the views schema", async () => {
-    const res = await http(app).get("/agents?limit=5").expect(200);
-    const body = res.body as {
-      agents: {
-        agentId: string;
-        earningVolumeUsd: string;
-        livenessTier: string | null;
-      }[];
-      limit: number;
-      sort: string;
-    };
-    expect(Array.isArray(body.agents)).toBe(true);
-    expect(body.limit).toBe(5);
-    for (const a of body.agents) {
-      expect(typeof a.agentId).toBe("string");
-      expect(a.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
-      // Every listed agent carries a real tier from v_agent_liveness.
-      expect(["earning", "reachable", "registered-only", "inert"]).toContain(
-        a.livenessTier,
-      );
-    }
-  });
-
-  it("GET /agents?tier= filters to the requested tier and rejects unknown tiers", async () => {
-    const res = await http(app).get("/agents?tier=earning&limit=5").expect(200);
-    const body = res.body as {
-      agents: { livenessTier: string | null }[];
-      tier: string;
-    };
-    expect(body.tier).toBe("earning");
-    for (const a of body.agents) {
-      expect(a.livenessTier).toBe("earning");
-    }
-    await http(app).get("/agents?tier=zombie").expect(400);
-  });
-
-  it("GET /agents/:id returns a profile for a listed agent and 404 for unknown", async () => {
-    const list = await http(app).get("/agents?limit=1").expect(200);
-    const first = (list.body as { agents: { agentId: string }[] }).agents[0];
-    if (first) {
-      const res = await http(app).get(`/agents/${first.agentId}`).expect(200);
-      const p = res.body as {
-        agentId: string;
-        registration: unknown;
-        activity: { earningVolumeUsd: string; spendVolumeUsd: string };
-        recentSettlements: unknown[];
+    it("GET /stats reads classified figures from the views schema", async () => {
+      const res = await http(app).get("/stats").expect(200);
+      const body = res.body as {
+        x402Payments: number;
+        x402VolumeUsd: string;
+        agentsRegistered: number;
+        agentsX402Linked: number;
+        diagnostics: { indexedSettlements: number; decodedPct: number };
       };
-      expect(p.agentId).toBe(first.agentId);
-      expect(p.registration).toBeTypeOf("object");
-      expect(p.activity.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
-      expect(p.activity.spendVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
-      expect(Array.isArray(p.recentSettlements)).toBe(true);
-    }
-    await http(app).get("/agents/999999999").expect(404);
-  });
-
-  it("GET /feed returns newest-first observations from the views schema", async () => {
-    const res = await http(app).get("/feed?limit=5").expect(200);
-    const body = res.body as {
-      items: { kind: string; severity: string; occurredAt: string }[];
-      limit: number;
-      offset: number;
-      kind: string | null;
-    };
-    expect(Array.isArray(body.items)).toBe(true);
-    expect(body.limit).toBe(5);
-    expect(body.items.length).toBeGreaterThan(0); // CI seeds observation rows
-    const times = body.items.map((i) => Date.parse(i.occurredAt));
-    for (let i = 1; i < times.length; i += 1) {
-      expect(times[i - 1] ?? 0).toBeGreaterThanOrEqual(times[i] ?? 0); // newest first
-    }
-    for (const item of body.items) {
-      expect(["registration", "newcomer", "earnings", "anomaly"]).toContain(
-        item.kind,
+      // Contract assertions, not exact counts — the tables keep growing.
+      expect(Number.isInteger(body.x402Payments)).toBe(true);
+      expect(body.x402Payments).toBeGreaterThanOrEqual(0);
+      expect(body.x402VolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+      expect(body.diagnostics.indexedSettlements).toBeGreaterThan(0);
+      expect(body.diagnostics.decodedPct).toBeGreaterThanOrEqual(0);
+      expect(body.diagnostics.decodedPct).toBeLessThanOrEqual(100);
+      // x402 is a subset of the indexed superset.
+      expect(body.x402Payments).toBeLessThanOrEqual(
+        body.diagnostics.indexedSettlements,
       );
-      expect(["hi", "pos", "note"]).toContain(item.severity);
-    }
-  });
+      // Agent counts present; x402-linked is a subset of registered.
+      expect(Number.isInteger(body.agentsRegistered)).toBe(true);
+      expect(body.agentsRegistered).toBeGreaterThanOrEqual(0);
+      expect(body.agentsX402Linked).toBeGreaterThanOrEqual(0);
+      expect(body.agentsX402Linked).toBeLessThanOrEqual(body.agentsRegistered);
+    });
 
-  it("GET /feed?kind= filters to a single kind", async () => {
-    const res = await http(app)
-      .get("/feed?kind=registration&limit=10")
-      .expect(200);
-    const body = res.body as {
-      items: { kind: string }[];
-      kind: string | null;
-    };
-    expect(body.kind).toBe("registration");
-    for (const item of body.items) {
-      expect(item.kind).toBe("registration");
-    }
-  });
-});
+    it("GET /stats liveness breakdown sums to its total (single-source rule)", async () => {
+      const res = await http(app).get("/stats").expect(200);
+      const b = (
+        res.body as {
+          agentLiveness: {
+            earning: number;
+            reachable: number;
+            registeredOnly: number;
+            inert: number;
+            total: number;
+          };
+        }
+      ).agentLiveness;
+      expect(b.earning + b.reachable + b.registeredOnly + b.inert).toBe(
+        b.total,
+      );
+    });
+
+    it("GET /stats carries cache provenance", async () => {
+      const res = await http(app).get("/stats").expect(200);
+      const refreshedAt = (res.body as { refreshedAt: string | null })
+        .refreshedAt;
+      // CI refreshes the caches after seeding; a populated cache must be dated.
+      if (refreshedAt !== null) {
+        expect(Number.isNaN(Date.parse(refreshedAt))).toBe(false);
+      }
+    });
+
+    it("GET /stats operator concentration reconciles internally", async () => {
+      const res = await http(app).get("/stats").expect(200);
+      const c = (
+        res.body as {
+          operatorConcentration: {
+            uniqueOperators: number;
+            largestCluster: number;
+            multiAgentOperators: number;
+            agentsInTop10Clusters: number;
+            clusteredAgents: number;
+          };
+        }
+      ).operatorConcentration;
+      expect(c.uniqueOperators).toBeLessThanOrEqual(c.clusteredAgents);
+      expect(c.largestCluster).toBeLessThanOrEqual(c.clusteredAgents);
+      expect(c.multiAgentOperators).toBeLessThanOrEqual(c.uniqueOperators);
+      expect(c.agentsInTop10Clusters).toBeLessThanOrEqual(c.clusteredAgents);
+    });
+
+    it("GET /agents?operator= returns exactly that cluster's agents", async () => {
+      // Take any agent's operator from its profile; skip if not yet clustered.
+      const list = await http(app).get("/agents?limit=1").expect(200);
+      const first = (list.body as { agents: { agentId: string }[] }).agents[0];
+      if (!first) return;
+      const prof = await http(app).get(`/agents/${first.agentId}`).expect(200);
+      const op = (
+        prof.body as {
+          operator: { operatorId: string | null; clusterSize: number | null };
+        }
+      ).operator;
+      if (!op.operatorId) return;
+      const filtered = await http(app)
+        .get(`/agents?operator=${op.operatorId}&limit=100`)
+        .expect(200);
+      const body = filtered.body as {
+        agents: { clusterSize: number | null }[];
+        operator: string;
+      };
+      expect(body.operator).toBe(op.operatorId);
+      expect(body.agents.length).toBeGreaterThanOrEqual(1);
+      for (const a of body.agents) {
+        expect(a.clusterSize).toBe(op.clusterSize);
+      }
+    });
+
+    it("GET /stats/commerce returns USDC-formatted class rows", async () => {
+      const res = await http(app).get("/stats/commerce").expect(200);
+      const body = res.body as { commerceClass: string; volumeUsd: string }[];
+      expect(Array.isArray(body)).toBe(true);
+      for (const item of body) {
+        expect(["real", "speculation", "wash", "unknown"]).toContain(
+          item.commerceClass,
+        );
+        expect(item.volumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+      }
+    });
+
+    it("GET /agents lists agents from the views schema", async () => {
+      const res = await http(app).get("/agents?limit=5").expect(200);
+      const body = res.body as {
+        agents: {
+          agentId: string;
+          earningVolumeUsd: string;
+          livenessTier: string | null;
+        }[];
+        limit: number;
+        sort: string;
+      };
+      expect(Array.isArray(body.agents)).toBe(true);
+      expect(body.limit).toBe(5);
+      for (const a of body.agents) {
+        expect(typeof a.agentId).toBe("string");
+        expect(a.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+        // Every listed agent carries a real tier from v_agent_liveness.
+        expect(["earning", "reachable", "registered-only", "inert"]).toContain(
+          a.livenessTier,
+        );
+      }
+    });
+
+    it("GET /agents?tier= filters to the requested tier and rejects unknown tiers", async () => {
+      const res = await http(app)
+        .get("/agents?tier=earning&limit=5")
+        .expect(200);
+      const body = res.body as {
+        agents: { livenessTier: string | null }[];
+        tier: string;
+      };
+      expect(body.tier).toBe("earning");
+      for (const a of body.agents) {
+        expect(a.livenessTier).toBe("earning");
+      }
+      await http(app).get("/agents?tier=zombie").expect(400);
+    });
+
+    it("GET /agents/:id returns a profile for a listed agent and 404 for unknown", async () => {
+      const list = await http(app).get("/agents?limit=1").expect(200);
+      const first = (list.body as { agents: { agentId: string }[] }).agents[0];
+      if (first) {
+        const res = await http(app).get(`/agents/${first.agentId}`).expect(200);
+        const p = res.body as {
+          agentId: string;
+          registration: unknown;
+          activity: { earningVolumeUsd: string; spendVolumeUsd: string };
+          recentSettlements: unknown[];
+        };
+        expect(p.agentId).toBe(first.agentId);
+        expect(p.registration).toBeTypeOf("object");
+        expect(p.activity.earningVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+        expect(p.activity.spendVolumeUsd).toMatch(/^-?\d+\.\d{6}$/);
+        expect(Array.isArray(p.recentSettlements)).toBe(true);
+      }
+      await http(app).get("/agents/999999999").expect(404);
+    });
+
+    it("GET /feed returns newest-first observations from the views schema", async () => {
+      const res = await http(app).get("/feed?limit=5").expect(200);
+      const body = res.body as {
+        items: { kind: string; severity: string; occurredAt: string }[];
+        limit: number;
+        offset: number;
+        kind: string | null;
+      };
+      expect(Array.isArray(body.items)).toBe(true);
+      expect(body.limit).toBe(5);
+      expect(body.items.length).toBeGreaterThan(0); // CI seeds observation rows
+      const times = body.items.map((i) => Date.parse(i.occurredAt));
+      for (let i = 1; i < times.length; i += 1) {
+        expect(times[i - 1] ?? 0).toBeGreaterThanOrEqual(times[i] ?? 0); // newest first
+      }
+      for (const item of body.items) {
+        expect(["registration", "newcomer", "earnings", "anomaly"]).toContain(
+          item.kind,
+        );
+        expect(["hi", "pos", "note"]).toContain(item.severity);
+      }
+    });
+
+    it("GET /feed?kind= filters to a single kind", async () => {
+      const res = await http(app)
+        .get("/feed?kind=registration&limit=10")
+        .expect(200);
+      const body = res.body as {
+        items: { kind: string }[];
+        kind: string | null;
+      };
+      expect(body.kind).toBe("registration");
+      for (const item of body.items) {
+        expect(item.kind).toBe("registration");
+      }
+    });
+  },
+);

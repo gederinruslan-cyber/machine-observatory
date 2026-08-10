@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { HYPERSYNC_URL } from "../backfill/config.js";
+import { HYPERSYNC_URL, hyperSyncHeaders } from "../backfill/config.js";
 import {
   buildQuery,
   normalizeLog,
@@ -35,7 +35,7 @@ async function captureGoldenRange(): Promise<void> {
   while (cursor <= toBlock) {
     const res = await fetch(`${HYPERSYNC_URL}/query`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: hyperSyncHeaders(),
       body: JSON.stringify(buildQuery(cursor, toBlock)),
       signal: AbortSignal.timeout(60_000),
     });

@@ -5,6 +5,7 @@ import {
   AUTHORIZATION_USED_TOPIC,
   CHAIN_ID,
   HYPERSYNC_URL,
+  hyperSyncHeaders,
   USDC_ADDRESS,
 } from "./config.js";
 
@@ -167,7 +168,7 @@ export class HyperSyncSource implements ExtractionSource {
     while (cursor <= toBlock) {
       const res = await fetch(`${this.url}/query`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: hyperSyncHeaders(),
         body: JSON.stringify(buildQuery(cursor, toBlock)),
         signal: AbortSignal.timeout(60_000),
       });

@@ -26,18 +26,26 @@ export class AgentsController {
     required: false,
     enum: ["earning", "reachable", "registered-only", "inert"],
   })
+  @ApiQuery({
+    name: "operator",
+    required: false,
+    description:
+      "Operator id (lowercased owner wallet) — returns that cluster's agents",
+  })
   @ApiOkResponse({ type: AgentListDto })
   list(
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
     @Query("sort") sort?: string,
     @Query("tier") tier?: string,
+    @Query("operator") operator?: string,
   ): Promise<AgentListDto> {
     return this.agents.list({
       limit: limit === undefined ? undefined : Number(limit),
       offset: offset === undefined ? undefined : Number(offset),
       sort: sort as AgentSort | undefined,
       tier,
+      operator,
     });
   }
 

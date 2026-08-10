@@ -5,12 +5,14 @@ import {
   vAgentLivenessBreakdown,
   vAgentStats,
   vCommerceBreakdown,
+  vOperatorStats,
   vStats,
 } from "../db/schema";
 import { atomicToUsd } from "../usd";
 import type {
   AgentLivenessBreakdownDto,
   CommerceBreakdownItemDto,
+  OperatorConcentrationDto,
   StatsDto,
 } from "./stats.dto";
 
@@ -60,11 +62,35 @@ export class StatsService {
     }
   }
 
+  /** Operator concentration, zeroed until the operator views exist. */
+  private async operatorConcentration(): Promise<OperatorConcentrationDto> {
+    try {
+      const rows = await this.db.select().from(vOperatorStats);
+      const row = rows[0];
+      return {
+        uniqueOperators: row?.uniqueOperators ?? 0,
+        largestCluster: row?.largestCluster ?? 0,
+        multiAgentOperators: row?.multiAgentOperators ?? 0,
+        agentsInTop10Clusters: row?.agentsInTop10Clusters ?? 0,
+        clusteredAgents: row?.clusteredAgents ?? 0,
+      };
+    } catch {
+      return {
+        uniqueOperators: 0,
+        largestCluster: 0,
+        multiAgentOperators: 0,
+        agentsInTop10Clusters: 0,
+        clusteredAgents: 0,
+      };
+    }
+  }
+
   async stats(): Promise<StatsDto> {
     const rows = await this.db.select().from(vStats);
     const row = rows[0];
     const agents = await this.agentCounts();
     const agentLiveness = await this.livenessBreakdown();
+    const operatorConcentration = await this.operatorConcentration();
 
     const indexed = row?.indexedSettlements ?? 0;
     const decoded = row?.decoded ?? 0;
@@ -82,6 +108,7 @@ export class StatsService {
       agentsRegistered: agents.agentsRegistered,
       agentsX402Linked: agents.agentsX402Linked,
       agentLiveness,
+      operatorConcentration,
       diagnostics: {
         indexedSettlements: indexed,
         decodedPct,

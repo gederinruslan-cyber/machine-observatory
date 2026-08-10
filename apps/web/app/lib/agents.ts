@@ -15,6 +15,7 @@ export interface AgentListItem {
   agentWallet: string | null;
   active: boolean | null;
   livenessTier: LivenessTier | null;
+  clusterSize: number | null;
   earningCount: number;
   earningVolumeUsd: string;
 }
@@ -25,6 +26,7 @@ export interface AgentList {
   offset: number;
   sort: string;
   tier: string | null;
+  operator: string | null;
 }
 
 export interface AgentService {
@@ -52,6 +54,10 @@ export interface AgentProfile {
     tier: LivenessTier | null;
     probeOutcome: string | null;
     probedAt: string | null;
+  };
+  operator: {
+    operatorId: string | null;
+    clusterSize: number | null;
   };
   activity: {
     earningCount: number;
@@ -85,10 +91,12 @@ export function fetchAgents(
   limit = 50,
   offset = 0,
   tier?: LivenessTier,
+  operator?: string,
 ): Promise<AgentList | null> {
   const tierParam = tier ? `&tier=${encodeURIComponent(tier)}` : "";
+  const opParam = operator ? `&operator=${encodeURIComponent(operator)}` : "";
   return getJson<AgentList>(
-    `/agents?sort=${sort}&limit=${limit}&offset=${offset}${tierParam}`,
+    `/agents?sort=${sort}&limit=${limit}&offset=${offset}${tierParam}${opParam}`,
   );
 }
 

@@ -201,3 +201,24 @@ the arXiv "registration-heavy, operationally shallow" finding both reproduce
 on our own indexed slice (and look conservative once no-URI registrations are
 counted). The "Alive Index" wedge is empirically confirmed on first contact
 with our own data.
+
+## Addendum 2: first operator census (2026-08-09)
+
+Validation run of operator clustering (change `add-operator-clustering`) over
+the same indexed population — conservative edges only (shared current owner,
+shared current `agentWallet`):
+
+- 1,675 agents collapse to **230 operators**; 45 operators control ≥ 2 agents.
+- The largest cluster holds **780 agents (46.6% of the registry) — every one
+  inert**. The second largest: 359 agents, all inert. The top-10 clusters hold
+  1,392 agents (83.1%).
+- Cross-check: the arXiv measurement study's largest ecosystem owner wallet
+  held 779 agents; our largest cluster (780, one more registration since) is
+  plausibly the same operator. Concentration on our Base slice exceeds the
+  study's ecosystem-wide Gini-0.863 picture.
+- Composition with liveness is the headline: the two mega-clusters are pure
+  registration farms (0 reachable, 0 earning), while the third-largest
+  operator (159 agents) runs 84 reachable agents — an actual fleet.
+
+These are floors, not ceilings (operators splitting wallets evade linkage by
+design); see the operator-clustering spec for the edge definition.

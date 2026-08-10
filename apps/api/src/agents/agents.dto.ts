@@ -34,6 +34,13 @@ export class AgentListItemDto {
   livenessTier!: string | null;
 
   @ApiProperty({
+    description: "Operator cluster size (null when not yet clustered)",
+    nullable: true,
+    example: 3,
+  })
+  clusterSize!: number | null;
+
+  @ApiProperty({
     description: "x402 settlements attributed as earnings",
     example: 3,
   })
@@ -69,6 +76,29 @@ export class AgentListDto {
     example: null,
   })
   tier!: string | null;
+
+  @ApiProperty({
+    description: "Operator filter applied (lowercased id; null = all)",
+    nullable: true,
+    example: null,
+  })
+  operator!: string | null;
+}
+
+export class AgentOperatorDto {
+  @ApiProperty({
+    description:
+      "Operator id — smallest owner wallet in the cluster (null when not yet clustered)",
+    nullable: true,
+  })
+  operatorId!: string | null;
+
+  @ApiProperty({
+    description: "Number of agents in this operator's cluster",
+    nullable: true,
+    example: 3,
+  })
+  clusterSize!: number | null;
 }
 
 export class AgentLivenessDto {
@@ -141,6 +171,9 @@ export class AgentProfileDto {
 
   @ApiProperty({ type: AgentLivenessDto })
   liveness!: AgentLivenessDto;
+
+  @ApiProperty({ type: AgentOperatorDto })
+  operator!: AgentOperatorDto;
 
   @ApiProperty({ type: AgentActivityDto })
   activity!: AgentActivityDto;

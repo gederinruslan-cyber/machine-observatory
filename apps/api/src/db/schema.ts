@@ -120,6 +120,24 @@ export const vAgentLivenessBreakdown = views.table(
   },
 );
 
+// Per-agent operator assignment + cluster size (operator-clustering spec).
+export const vAgentOperator = views.table("v_agent_operator", {
+  agentKey: text("agent_key"),
+  operatorId: text("operator_id"),
+  clusterSize: bigint("cluster_size", { mode: "number" }),
+  computedAt: timestamp("computed_at", { withTimezone: true }),
+});
+
+// Operator concentration aggregate (operator-clustering spec) — counts only,
+// derived from the single assignment table.
+export const vOperatorStats = views.table("v_operator_stats", {
+  uniqueOperators: bigint("unique_operators", { mode: "number" }),
+  largestCluster: bigint("largest_cluster", { mode: "number" }),
+  multiAgentOperators: bigint("multi_agent_operators", { mode: "number" }),
+  agentsInTop10Clusters: bigint("agents_in_top10_clusters", { mode: "number" }),
+  clusteredAgents: bigint("clustered_agents", { mode: "number" }),
+});
+
 // Narrated observation feed (feed spec: "Feed view and read-only API endpoint").
 // The API reads this view only — never enrichment.observations directly. occurred_at
 // is the event's real time; refs is a jsonb of related entity ids.

@@ -59,15 +59,21 @@ function Feature({ item, rank }: { item: AgentListItem; rank: number }) {
 export default async function AgentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort?: string; tier?: string }>;
+  searchParams: Promise<{ sort?: string; tier?: string; operator?: string }>;
 }) {
   const sp = await searchParams;
   const sort: "earnings" | "recent" =
     sp.sort === "recent" ? "recent" : "earnings";
   const tier = isTier(sp.tier) ? sp.tier : undefined;
+  // Operator ids are always lowercased owner wallets (the spec forbids
+  // synthetic handles) — accept only a 20-byte address shape.
+  const operator =
+    typeof sp.operator === "string" && /^0x[0-9a-fA-F]{40}$/.test(sp.operator)
+      ? sp.operator.toLowerCase()
+      : undefined;
   const [board, list] = await Promise.all([
     fetchAgents("earnings", 3),
-    fetchAgents(sort, 24, 0, tier),
+    fetchAgents(sort, 24, 0, tier, operator),
   ]);
 
   return (
@@ -100,9 +106,20 @@ export default async function AgentsPage({
         <div className="controls">
           <span className="count">
             {list ? (
-              <>
-                Showing <b>{list.agents.length}</b> agents
-              </>
+              operator ? (
+                // Cluster size comes from the assignment, not the page — a
+                // 780-agent cluster must not read as "24 agents".
+                <>
+                  Operator <b>{short(operator)}</b> · showing{" "}
+                  <b>{list.agents.length}</b> of{" "}
+                  <b>{list.agents[0]?.clusterSize ?? list.agents.length}</b>{" "}
+                  agents · <Link href={`/agents?sort=${sort}`}>clear</Link>
+                </>
+              ) : (
+                <>
+                  Showing <b>{list.agents.length}</b> agents
+                </>
+              )
             ) : (
               "register unavailable"
             )}
@@ -167,6 +184,10 @@ export default async function AgentsPage({
                           {a.name ?? `agent #${a.agentId}`}
                         </span>
                       </Link>
+                      {/* Multi-agent operators only; singletons stay quiet. */}
+                      {(a.clusterSize ?? 0) >= 2 && (
+                        <span className="dim"> ×{a.clusterSize}</span>
+                      )}
                     </td>
                     <td className="hide dim">{short(a.agentWallet)}</td>
                     <td className="r">

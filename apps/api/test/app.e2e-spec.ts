@@ -13,12 +13,14 @@ import {
   vAgentList,
   vAgentLiveness,
   vAgentLivenessBreakdown,
+  vAgentOperator,
   vAgentPayments,
   vAgentRegistration,
   vAgents,
   vAgentStats,
   vCommerceBreakdown,
   vFeed,
+  vOperatorStats,
   vStats,
 } from "../src/db/schema";
 import { atomicToUsd } from "../src/usd";
@@ -67,6 +69,8 @@ interface Routes {
   agentPayments?: unknown[];
   agentLiveness?: unknown[];
   livenessBreakdown?: unknown[];
+  agentOperator?: unknown[];
+  operatorStats?: unknown[];
   feed?: unknown[];
 }
 
@@ -87,11 +91,12 @@ function query(rows: unknown[]) {
 }
 
 function dbStub(r: Routes) {
-  // The list query selects {list, tier} over a leftJoin; flat stub rows carry
-  // an optional `tier` that the wrap lifts into the joined shape.
+  // The list query selects {list, tier, clusterSize} over leftJoins; flat stub
+  // rows carry optional `tier`/`clusterSize` that the wrap lifts into shape.
   const listRows = (r.agentList ?? []).map((row) => ({
     list: row,
     tier: (row as { tier?: string | null }).tier ?? null,
+    clusterSize: (row as { clusterSize?: number | null }).clusterSize ?? null,
   }));
   const map = new Map<unknown, unknown[]>([
     [vStats, r.stats ?? []],
@@ -104,6 +109,8 @@ function dbStub(r: Routes) {
     [vAgentPayments, r.agentPayments ?? []],
     [vAgentLiveness, r.agentLiveness ?? []],
     [vAgentLivenessBreakdown, r.livenessBreakdown ?? []],
+    [vAgentOperator, r.agentOperator ?? []],
+    [vOperatorStats, r.operatorStats ?? []],
     [vFeed, r.feed ?? []],
   ]);
   return {
@@ -171,6 +178,15 @@ describe("API e2e (mocked drizzle provider)", () => {
           total: 128,
         },
       ],
+      operatorStats: [
+        {
+          uniqueOperators: 40,
+          largestCluster: 20,
+          multiAgentOperators: 9,
+          agentsInTop10Clusters: 70,
+          clusteredAgents: 128,
+        },
+      ],
     });
   });
 
@@ -201,6 +217,13 @@ describe("API e2e (mocked drizzle provider)", () => {
         registeredOnly: 50,
         inert: 36,
         total: 128,
+      },
+      operatorConcentration: {
+        uniqueOperators: 40,
+        largestCluster: 20,
+        multiAgentOperators: 9,
+        agentsInTop10Clusters: 70,
+        clusteredAgents: 128,
       },
       diagnostics: {
         indexedSettlements: 1514,
@@ -239,6 +262,13 @@ describe("API e2e (mocked drizzle provider)", () => {
           inert: 0,
           total: 0,
         },
+        operatorConcentration: {
+          uniqueOperators: 0,
+          largestCluster: 0,
+          multiAgentOperators: 0,
+          agentsInTop10Clusters: 0,
+          clusteredAgents: 0,
+        },
         diagnostics: { indexedSettlements: 0, decodedPct: 0, uniqueSenders: 0 },
       });
     } finally {
@@ -257,6 +287,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
           agentWallet: "0xabc",
           active: true,
           tier: "earning",
+          clusterSize: 3,
           earningCount: 3,
           earningVolume: "12500000",
         },
@@ -272,6 +303,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
             agentWallet: "0xabc",
             active: true,
             livenessTier: "earning",
+            clusterSize: 3,
             earningCount: 3,
             earningVolumeUsd: "12.500000",
           },
@@ -280,6 +312,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         offset: 0,
         sort: "earnings",
         tier: null,
+        operator: null,
       });
     } finally {
       await app.close();
@@ -292,6 +325,16 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
       const res = await http(app).get("/agents?tier=inert").expect(200);
       expect((res.body as { tier: string }).tier).toBe("inert");
       await http(app).get("/agents?tier=zombie").expect(400);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("GET /agents lowercases and echoes an applied operator filter", async () => {
+    const app = await createApp({ agentList: [] });
+    try {
+      const res = await http(app).get("/agents?operator=0xAbC").expect(200);
+      expect((res.body as { operator: string }).operator).toBe("0xabc");
     } finally {
       await app.close();
     }
@@ -363,6 +406,9 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
           probedAt: new Date("2026-08-09T12:00:00Z"),
         },
       ],
+      agentOperator: [
+        { agentKey: "k1", operatorId: "0xowner1", clusterSize: 4 },
+      ],
     });
     try {
       const res = await http(app).get("/agents/1").expect(200);
@@ -371,6 +417,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         agentWallet: string;
         registration: { name: string; services: unknown[] };
         liveness: unknown;
+        operator: unknown;
         activity: unknown;
         recentSettlements: unknown[];
       };
@@ -384,6 +431,10 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         tier: "earning",
         probeOutcome: "ok",
         probedAt: "2026-08-09T12:00:00.000Z",
+      });
+      expect(body.operator).toEqual({
+        operatorId: "0xowner1",
+        clusterSize: 4,
       });
       expect(body.activity).toEqual({
         earningCount: 3,
@@ -434,6 +485,7 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         agentId: string;
         registration: { name: string | null; services: unknown[] | null };
         liveness: unknown;
+        operator: unknown;
         activity: unknown;
         recentSettlements: unknown[];
       };
@@ -445,6 +497,11 @@ describe("Agents API e2e (mocked drizzle provider)", () => {
         tier: null,
         probeOutcome: null,
         probedAt: null,
+      });
+      // Never clustered: null operator, no fabricated cluster.
+      expect(body.operator).toEqual({
+        operatorId: null,
+        clusterSize: null,
       });
       expect(body.activity).toEqual({
         earningCount: 0,
@@ -597,6 +654,51 @@ describe.skipIf(!runIntegration)("API e2e (real DATABASE_URL)", () => {
       }
     ).agentLiveness;
     expect(b.earning + b.reachable + b.registeredOnly + b.inert).toBe(b.total);
+  });
+
+  it("GET /stats operator concentration reconciles internally", async () => {
+    const res = await http(app).get("/stats").expect(200);
+    const c = (
+      res.body as {
+        operatorConcentration: {
+          uniqueOperators: number;
+          largestCluster: number;
+          multiAgentOperators: number;
+          agentsInTop10Clusters: number;
+          clusteredAgents: number;
+        };
+      }
+    ).operatorConcentration;
+    expect(c.uniqueOperators).toBeLessThanOrEqual(c.clusteredAgents);
+    expect(c.largestCluster).toBeLessThanOrEqual(c.clusteredAgents);
+    expect(c.multiAgentOperators).toBeLessThanOrEqual(c.uniqueOperators);
+    expect(c.agentsInTop10Clusters).toBeLessThanOrEqual(c.clusteredAgents);
+  });
+
+  it("GET /agents?operator= returns exactly that cluster's agents", async () => {
+    // Take any agent's operator from its profile; skip if not yet clustered.
+    const list = await http(app).get("/agents?limit=1").expect(200);
+    const first = (list.body as { agents: { agentId: string }[] }).agents[0];
+    if (!first) return;
+    const prof = await http(app).get(`/agents/${first.agentId}`).expect(200);
+    const op = (
+      prof.body as {
+        operator: { operatorId: string | null; clusterSize: number | null };
+      }
+    ).operator;
+    if (!op.operatorId) return;
+    const filtered = await http(app)
+      .get(`/agents?operator=${op.operatorId}&limit=100`)
+      .expect(200);
+    const body = filtered.body as {
+      agents: { clusterSize: number | null }[];
+      operator: string;
+    };
+    expect(body.operator).toBe(op.operatorId);
+    expect(body.agents.length).toBeGreaterThanOrEqual(1);
+    for (const a of body.agents) {
+      expect(a.clusterSize).toBe(op.clusterSize);
+    }
   });
 
   it("GET /stats/commerce returns USDC-formatted class rows", async () => {

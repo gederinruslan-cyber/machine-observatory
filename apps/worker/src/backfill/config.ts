@@ -30,3 +30,16 @@ export const ARCHIVE_END_BLOCK = LIVE_START_BLOCK + OVERLAP_BLOCKS;
 /** HyperSync Base endpoint; swappable for SQD Portal without touching callers. */
 export const HYPERSYNC_URL =
   process.env.HYPERSYNC_URL ?? "https://base.hypersync.xyz";
+
+/** HyperSync requires an API token (https://docs.envio.dev/docs/HyperSync/api-tokens);
+ *  ENVIO_API_TOKEN is Envio's conventional env var name. */
+export const HYPERSYNC_TOKEN =
+  process.env.ENVIO_API_TOKEN ?? process.env.HYPERSYNC_TOKEN ?? null;
+
+/** Request headers for HyperSync queries — bearer auth when a token is set. */
+export function hyperSyncHeaders(): Record<string, string> {
+  return {
+    "content-type": "application/json",
+    ...(HYPERSYNC_TOKEN ? { authorization: `Bearer ${HYPERSYNC_TOKEN}` } : {}),
+  };
+}

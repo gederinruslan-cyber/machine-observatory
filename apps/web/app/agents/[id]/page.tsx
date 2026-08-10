@@ -179,6 +179,28 @@ export default async function AgentProfilePage({
                   )}
                 </dd>
               </div>
+              {/* Multi-agent operators only; absent data renders nothing. */}
+              {agent.operator.operatorId &&
+                (agent.operator.clusterSize ?? 0) >= 2 && (
+                  <div className="row">
+                    <dt>operator</dt>
+                    <dd>
+                      <Link
+                        href={`/agents?operator=${encodeURIComponent(
+                          agent.operator.operatorId,
+                        )}`}
+                      >
+                        operated alongside{" "}
+                        {(agent.operator.clusterSize ?? 1) - 1} other agent
+                        {(agent.operator.clusterSize ?? 1) - 1 === 1 ? "" : "s"}
+                      </Link>
+                      <span className="dim">
+                        {" "}
+                        · {short(agent.operator.operatorId, 10, 6)}
+                      </span>
+                    </dd>
+                  </div>
+                )}
             </dl>
           </div>
 

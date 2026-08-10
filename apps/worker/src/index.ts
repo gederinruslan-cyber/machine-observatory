@@ -2,6 +2,7 @@
 // Ponder handlers (design decision 8). Owns the `enrichment` schema exclusively.
 import cron from "node-cron";
 
+import { clusterAgentOperators } from "./jobs/agent-operator.js";
 import { probeAgentLiveness } from "./jobs/agent-probe.js";
 import { classifyCommerce } from "./jobs/commerce-class.js";
 import { reportFacilitatorCandidates } from "./jobs/facilitator-candidates.js";
@@ -34,6 +35,12 @@ async function runDailyJobs(): Promise<void> {
     await probeAgentLiveness();
   } catch (err) {
     log.error("agent-probe failed", err);
+  }
+  // After the probe so wallet/ownership-derived clusters see fresh data.
+  try {
+    await clusterAgentOperators();
+  } catch (err) {
+    log.error("agent-operator failed", err);
   }
   // Last: the feed reads the classified/agent views the jobs above refresh.
   try {

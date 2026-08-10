@@ -94,5 +94,7 @@ jobs:
           # Liveness probe outcomes (table created by migration 016) — places the
           # fixture agents in all four tiers for the liveness lane.
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-agent-probes.sql
+          # Operator cluster assignments (table created by migration 018).
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/ci/seed-agent-operators.sql
       - name: Integration tests (real DATABASE_URL)
         run: pnpm test:integration
